@@ -1,0 +1,125 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    color-scheme: light;
+    --bg-chassis: #e2e4e6;
+    --surface-panel: #f3f4f5;
+    --surface-recessed: #d8dbde;
+    --border-hairline: #c7cbcf;
+    --accent-signal: #eb4924;
+    --accent-emerald: #16a34a;
+    --accent-amber: #d97706;
+    --accent-crimson: #dc2626;
+  }
+
+  * {
+    border-color: #c7cbcf;
+  }
+
+  html,
+  body {
+    background-color: #e2e4e6;
+    color: #1e2124;
+    font-family: 'Space Grotesk', Inter, system-ui, sans-serif;
+    overflow-x: hidden;
+  }
+
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  ::-webkit-scrollbar-track {
+    background: #d8dbde;
+    border-left: 1px solid #c7cbcf;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: #aeb4bc;
+    border-radius: 3px;
+    border: 1px solid #969da6;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: #8e959e;
+  }
+
+  :focus-visible {
+    outline: 1.5px solid rgba(235, 73, 36, 0.72);
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  .chassis-panel {
+    @apply relative rounded-[6px] border border-chassis-700 bg-chassis-800 bg-brushed-metal shadow-chassis;
+  }
+
+  .recessed-oled {
+    @apply rounded-[4px] border border-chassis-700/90 bg-chassis-750/75 shadow-recessed;
+  }
+
+  .tactile-btn {
+    @apply relative inline-flex items-center justify-center gap-2 rounded-[4px] border border-chassis-600 bg-[#f0f1f2] px-4 py-2 font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-ink-primary shadow-tactile transition-all duration-150 hover:border-chassis-500 hover:bg-white active:translate-y-[1px] active:shadow-recessed disabled:cursor-not-allowed disabled:opacity-45;
+  }
+
+  /* Signature dark anodized physical button from theme.mp4 central CPU unit */
+  .tactile-btn-primary {
+    @apply relative inline-flex items-center justify-center gap-2 rounded-[4px] border border-graphite-900 bg-gradient-to-b from-graphite-700 to-graphite-900 px-4 py-2 font-mono text-[11px] font-semibold uppercase tracking-[0.13em] text-[#f5f6f7] shadow-tactile-dark transition-all duration-150 hover:from-[#4b515a] hover:to-[#272a2f] active:translate-y-[2px] active:shadow-recessed disabled:cursor-not-allowed disabled:opacity-45;
+  }
+
+  .tactile-btn-emerald {
+    @apply relative inline-flex items-center justify-center gap-2 rounded-[4px] border border-signal-emerald/45 bg-signal-emerald/10 px-4 py-2 font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-[#15803d] shadow-tactile transition-all duration-150 hover:border-signal-emerald hover:bg-signal-emerald/20 active:translate-y-[1px] active:shadow-recessed disabled:cursor-not-allowed disabled:opacity-45;
+  }
+
+  .tactile-btn-amber {
+    @apply relative inline-flex items-center justify-center gap-2 rounded-[4px] border border-signal-amber/45 bg-signal-amber/10 px-4 py-2 font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-[#b45309] shadow-tactile transition-all duration-150 hover:border-signal-amber hover:bg-signal-amber/20 active:translate-y-[1px] active:shadow-recessed disabled:cursor-not-allowed disabled:opacity-45;
+  }
+
+  .tactile-btn-crimson {
+    @apply relative inline-flex items-center justify-center gap-2 rounded-[4px] border border-signal-crimson/45 bg-signal-crimson/10 px-4 py-2 font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-[#b91c1c] shadow-tactile transition-all duration-150 hover:border-signal-crimson hover:bg-signal-crimson/20 active:translate-y-[1px] active:shadow-recessed disabled:cursor-not-allowed disabled:opacity-45;
+  }
+
+  .hardware-input {
+    @apply w-full rounded-[4px] border border-chassis-600/90 bg-[#f9fafa] px-3 py-2 font-mono text-xs text-ink-primary placeholder:text-ink-dim shadow-[inset_0_1px_3px_rgba(0,0,0,0.06)] transition-colors focus:border-signal-orange focus:bg-white focus:outline-none focus:ring-1 focus:ring-signal-orange/25;
+  }
+
+  .telemetry-label {
+    @apply font-mono text-[10px] font-medium uppercase tracking-[0.16em] text-ink-muted;
+  }
+
+  .rivet {
+    @apply h-2 w-2 rounded-full border border-chassis-500/70 bg-gradient-to-br from-white to-[#c3c7cc] shadow-[inset_0_1px_1px_rgba(255,255,255,0.9),0_1px_1px_rgba(0,0,0,0.12)];
+  }
+}
+
+.scanline-overlay {
+  background-image: repeating-linear-gradient(
+    to bottom,
+    rgba(24, 28, 34, 0.018) 0px,
+    rgba(24, 28, 34, 0.018) 1px,
+    transparent 1px,
+    transparent 3px
+  );
+  pointer-events: none;
+}
+
+@media print {
+  body {
+    background: #ffffff !important;
+    color: #0a0b0e !important;
+  }
+  .no-print {
+    display: none !important;
+  }
+  .print-sheet {
+    box-shadow: none !important;
+    border: none !important;
+    background: #ffffff !important;
+    color: #0a0b0e !important;
+    width: 100% !important;
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+}

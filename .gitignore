@@ -1,0 +1,31 @@
+# Vercel
+.vercel
+
+# Dependencies
+node_modules/
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Build & caches
+dist/
+.pytest_cache/
+*.log
+
+# Local env & secrets (NEVER commit)
+.env
+.env.local
+.env.*.local
+backend/.env
+
+# Local SQLite DB & generated demo outputs
+backend/data/
+backend/*.db
+backend/*.db-wal
+backend/*.db-shm
+backend/demo_output_brief.pdf
+
+# OS / Editor
+.DS_Store
+Thumbs.db

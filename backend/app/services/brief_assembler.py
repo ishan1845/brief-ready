@@ -1,0 +1,377 @@
+from __future__ import annotations
+
+import uuid
+
+from ..schemas.briefready import (
+    ClarificationDraftRequest,
+    ClarificationDraftResponse,
+    ClarificationQuestion,
+    DeliverableItem,
+    ProjectBrief,
+    ProjectOverviewFields,
+    ProjectRecord,
+    RequirementItem,
+    RiskImpact,
+    ScopeRisk,
+    TBC_SENTINEL,
+    WhatIfSimulationRequest,
+    WhatIfSimulationResponse,
+)
+from .validator_engine import CRITICAL_OVERVIEW_FIELDS, is_tbc, normalize_tbc
+
+
+def build_clarification_questions(
+    overview: ProjectOverviewFields,
+    requirements: list[RequirementItem],
+) -> list[ClarificationQuestion]:
+    questions: list[ClarificationQuestion] = []
+
+    for req in requirements:
+        if req.category == 'contradiction':
+            questions.append(
+                ClarificationQuestion(
+                    id=f'q_{uuid.uuid4().hex[:8]}',
+                    question=f'Can you confirm the final decision regarding "{req.title}"?',
+                    reason=req.description,
+                    related_item_id=req.id,
+                    priority='critical',
+                    status='open',
+                )
+            )
+        elif req.category == 'unclear':
+            snippet = req.source_span.quote[:110] if req.source_span else req.title
+            questions.append(
+                ClarificationQuestion(
+                    id=f'q_{uuid.uuid4().hex[:8]}',
+                    question=f'Could you clarify the exact expectation for: "{snippet}"?',
+                    reason='Original statement includes tentative or unresolved wording.',
+                    related_item_id=req.id,
+                    priority='high' if req.priority == 'high' else 'medium',
+                    status='open',
+                )
+            )
+
+    tbc_questions = [
+        ('deadline', 'high', 'What is the target launch or milestone review date?'),
+        ('budget', 'high', 'What approved budget range or commercial model should we scope toward?'),
+        ('content_owner', 'medium', 'Who will own and approve final copy, brand assets, and legal text?'),
+        ('definition_of_done', 'medium', 'What concrete acceptance criteria define Phase 1 completion / sign-off?'),
+    ]
+    for field_key, priority, q_text in tbc_questions:
+        if is_tbc(getattr(overview, field_key)):
+            questions.append(
+                ClarificationQuestion(
+                    id=f'q_{uuid.uuid4().hex[:8]}',
+                    question=q_text,
+                    reason=f'Overview field "{field_key}" is currently "{TBC_SENTINEL}".',
+                    priority=priority,  # type: ignore[arg-type]
+                    status='open',
+                )
+            )
+
+    return questions
+
+
+def assemble_brief(
+    overview: ProjectOverviewFields,
+    requirements: list[RequirementItem],
+    risks: list[ScopeRisk],
+) -> ProjectBrief:
+    """
+    Layer 8: Builds a strictly safe ProjectBrief.
+    - Deliverables are anchored to CONFIRMED requirements ONLY.
+    - Out of Scope includes ONLY explicitly excluded client items (or manual user exclusions).
+    - Missing metadata fields remain `"To be confirmed"`.
+    """
+    deliverables = [
+        DeliverableItem(
+            id=f'del_{uuid.uuid4().hex[:8]}',
+            title=req.title,
+            owner=normalize_tbc(overview.content_owner),
+            due_date=normalize_tbc(overview.deadline),
+            acceptance_criteria=TBC_SENTINEL,
+            completed=False,
+            source_span=req.source_span,
+        )
+        for req in requirements
+        if req.category == 'confirmed'
+    ]
+
+    questions = build_clarification_questions(overview, requirements)
+    explicit_exclusions = any(r.category == 'out_of_scope' for r in requirements)
+
+    return ProjectBrief(
+        overview=overview,
+        requirements=requirements,
+        risks=risks,
+        deliverables=deliverables,
+        clarification_questions=questions,
+        final_summary_markdown='',
+        explicit_exclusions_found=explicit_exclusions,
+    )
+
+
+def render_brief_markdown(
+    title: str,
+    revision: int,
+    status: str,
+    readiness: int,
+    brief: ProjectBrief,
+) -> str:
+    ov = brief.overview
+    confirmed = [r for r in brief.requirements if r.category == 'confirmed']
+    unclear = [r for r in brief.requirements if r.category == 'unclear']
+    contradictions = [r for r in brief.requirements if r.category == 'contradiction']
+    out_of_scope = [r for r in brief.requirements if r.category == 'out_of_scope']
+
+    def fmt_req(r: RequirementItem) -> str:
+        if r.source_span:
+            span = f' *(Quote [{r.source_span.start_index}:{r.source_span.end_index}]: "{r.source_span.quote}")*'
+        elif r.is_manual:
+            span = ' *(Manual entry)*'
+        else:
+            span = ''
+        return f'- **{r.title}** [{r.priority.upper()}]: {r.description}{span}'
+
+    lines = [
+        f'# {ov.project_name or title}',
+        '',
+        f'> Generated by **BriefReady** (Revision r{revision} · Readiness: {readiness}% · Status: {status.upper()})',
+        '',
+        '## 1. Project Overview',
+        '',
+        f'- **Client:** {normalize_tbc(ov.client_name)}',
+        f'- **Objective:** {normalize_tbc(ov.objective)}',
+        f'- **Target Audience:** {normalize_tbc(ov.target_audience)}',
+        f'- **Deadline:** {normalize_tbc(ov.deadline)}',
+        f'- **Budget:** {normalize_tbc(ov.budget)}',
+        f'- **Page Count:** {normalize_tbc(ov.page_count)}',
+        f'- **Content Owner:** {normalize_tbc(ov.content_owner)}',
+        f'- **Definition of Done:** {normalize_tbc(ov.definition_of_done)}',
+        f'- **Technical Stack:** {normalize_tbc(ov.technical_stack)}',
+        '',
+        '## 2. Confirmed Requirements (Evidence-Anchored)',
+        '',
+        *([fmt_req(r) for r in confirmed] or [f'_None confirmed yet — {TBC_SENTINEL}._']),
+        '',
+        '## 3. Unclear Requirements / Pending Decisions',
+        '',
+        *([fmt_req(r) for r in unclear] or ['_No unresolved unclear items._']),
+        '',
+        '## 4. Contradictions Detected',
+        '',
+        *([fmt_req(r) for r in contradictions] or ['_No contradictions detected in source text._']),
+        '',
+        '## 5. Out of Scope (Explicit Exclusions Only)',
+        '',
+        *(
+            [fmt_req(r) for r in out_of_scope]
+            or [
+                '_No explicit exclusions stated in client request. Add confirmed exclusions manually or confirm with client._'
+            ]
+        ),
+        '',
+        '## 6. Deliverables Checklist (Confirmed Only)',
+        '',
+        *(
+            [
+                f"- [{'x' if d.completed else ' '}] **{d.title}** — Owner: `{normalize_tbc(d.owner)}` · Due: `{normalize_tbc(d.due_date)}` · DoD: {normalize_tbc(d.acceptance_criteria)}"
+                for d in brief.deliverables
+            ]
+            or [f'_No confirmed deliverables committed yet — {TBC_SENTINEL}._']
+        ),
+        '',
+        '## 7. Open Clarification Questions',
+        '',
+        *(
+            [
+                f'{i + 1}. **[{q.status.upper()}]** {q.question}\n   - _Reason:_ {q.reason}'
+                + (f'\n   - _Client Answer:_ {q.client_answer}' if q.client_answer else '')
+                for i, q in enumerate(brief.clarification_questions)
+            ]
+            or ['_No open clarification questions._']
+        ),
+        '',
+        '## 8. Scope Risk Register',
+        '',
+        *(
+            [f'- **[{r.severity.upper()}] {r.title}:** {r.description}' for r in brief.risks]
+            or ['_No scope risks flagged._']
+        ),
+    ]
+    return '\n'.join(lines)
+
+
+def build_clarification_draft(
+    project: ProjectRecord,
+    payload: ClarificationDraftRequest,
+) -> ClarificationDraftResponse:
+    ov = project.brief.overview
+    recipient = (
+        payload.recipient_name.strip()
+        if payload.recipient_name and payload.recipient_name.strip()
+        else (ov.client_name if not is_tbc(ov.client_name) else 'team')
+    )
+
+    selected_questions = [
+        q
+        for q in project.brief.clarification_questions
+        if (not payload.question_ids and q.status != 'answered') or (q.id in payload.question_ids)
+    ]
+
+    tbc_items = (
+        [
+            key.replace('_', ' ').title()
+            for key in CRITICAL_OVERVIEW_FIELDS
+            if is_tbc(getattr(ov, key))
+        ]
+        if payload.include_tbc_fields
+        else []
+    )
+
+    if payload.tone == 'concise':
+        subject = f'Quick scope confirmations — {ov.project_name}'
+        intro = f'To lock scope for {ov.project_name} without assumptions, please confirm:'
+        closing = 'Thanks — once confirmed, we will update the final brief and timeline.'
+    elif payload.tone == 'formal':
+        subject = f'Request for Scope Clarification: {ov.project_name} (r{project.revision})'
+        intro = (
+            f'Thank you for sharing the initial requirements for {ov.project_name}. '
+            'To maintain an evidence-backed Statement of Work and avoid unverified assumptions, '
+            'we kindly request written confirmation on the items below:'
+        )
+        closing = 'Upon confirmation, we will issue the finalized project brief for sign-off.\n\nBest regards,\nProject Delivery Team'
+    else:
+        subject = f'A few quick questions to finalize {ov.project_name}'
+        intro = (
+            f'Thanks for sending over the details for {ov.project_name}! '
+            'We mapped everything confirmed so far and flagged a few quick points so nothing gets assumed incorrectly:'
+        )
+        closing = 'Reply inline or let us know if a quick 15-minute call is easier, and we will lock the final brief right away.\n\nBest,\nDelivery Team'
+
+    greeting = f'Dear {recipient},' if payload.tone == 'formal' else f'Hi {recipient},'
+    lines = [greeting, '', intro, '']
+
+    if selected_questions:
+        lines.append('Open Questions:')
+        for idx, q in enumerate(selected_questions, start=1):
+            lines.append(f'{idx}. {q.question}')
+        lines.append('')
+
+    if tbc_items:
+        lines.append(f'Items currently marked "{TBC_SENTINEL}":')
+        for label in tbc_items:
+            lines.append(f'- {label}')
+        lines.append('')
+
+    if not selected_questions and not tbc_items:
+        lines.append(f'All tracked items appear confirmed. Current readiness: {project.readiness_score}%.')
+        lines.append('')
+
+    lines.append(closing)
+    return ClarificationDraftResponse(
+        subject=subject,
+        body='\n'.join(lines),
+        tone=payload.tone,
+        included_questions=len(selected_questions),
+    )
+
+
+def run_what_if_simulation(
+    project: ProjectRecord,
+    payload: WhatIfSimulationRequest,
+) -> WhatIfSimulationResponse:
+    prompt_low = payload.scenario_prompt.lower()
+    adj = payload.adjustments
+    baseline = project.readiness_score
+
+    delta = 0
+    impacts: list[RiskImpact] = []
+    actions: list[str] = []
+    schedule_notes: list[str] = []
+    budget_notes: list[str] = []
+
+    if any(k in prompt_low for k in ('cut', 'shorter', 'faster', 'earlier', 'compress', '40%', '50%')) or (
+        adj and adj.target_deadline and 'earlier' in adj.target_deadline.lower()
+    ):
+        delta -= 14
+        impacts.append(
+            RiskImpact(
+                area='Schedule Compression',
+                severity='high',
+                explanation='Shortening the delivery window without reducing confirmed scope increases QA compression and dependency risk.',
+            )
+        )
+        schedule_notes.append('High schedule compression risk; parallel tracks or phased MVP cut required.')
+        actions.append('Move non-essential items to Phase 2 before locking the compressed date.')
+
+    if any(k in prompt_low for k in ('remove', 'defer', 'mvp', 'freeze', 'phase 2', 'simplify')) or (
+        adj and adj.removed_scope
+    ):
+        delta += 10
+        impacts.append(
+            RiskImpact(
+                area='Scope Reduction',
+                severity='low',
+                explanation='Freezing Phase 1 to confirmed deliverables lowers ambiguity and raises execution readiness.',
+            )
+        )
+        schedule_notes.append('Reduces delivery risk and protects QA/content buffer.')
+        budget_notes.append('Should lower effort exposure versus unconstrained scope.')
+        actions.append('Record deferred features explicitly as manual Out-of-Scope exclusions with client sign-off.')
+
+    if adj and adj.added_scope:
+        delta -= 8
+        impacts.append(
+            RiskImpact(
+                area='Scope Expansion',
+                severity='medium',
+                explanation=f'Adding "{adj.added_scope}" introduces unanchored work outside the original client quote.',
+            )
+        )
+        budget_notes.append('Requires updated effort estimation and change-order sign-off.')
+        actions.append(f'Anchor "{adj.added_scope}" to written client confirmation before kickoff.')
+
+    if any(k in prompt_low for k in ('confirm budget', 'confirms budget', 'content owner', 'confirm deadline', 'sign-off')):
+        tbc_now = sum(1 for k in CRITICAL_OVERVIEW_FIELDS if is_tbc(getattr(project.brief.overview, k)))
+        boost = min(22, max(8, tbc_now * 5))
+        delta += boost
+        impacts.append(
+            RiskImpact(
+                area='Epistemic Clarity',
+                severity='low',
+                explanation='Replacing "To be confirmed" fields with written decisions reduces assumption risk.',
+            )
+        )
+        actions.append('Update Overview fields and save a new brief revision.')
+
+    if not impacts:
+        delta -= 4
+        impacts.append(
+            RiskImpact(
+                area='Scenario Sensitivity',
+                severity='medium',
+                explanation='Scenario introduces unverified assumptions relative to the current source-anchored brief.',
+            )
+        )
+        actions.append('Validate this trade-off directly with stakeholders before committing.')
+
+    if not schedule_notes:
+        schedule_notes.append(f'Baseline deadline remains "{normalize_tbc(project.brief.overview.deadline)}".')
+    if not budget_notes:
+        budget_notes.append(f'Baseline budget remains "{normalize_tbc(project.brief.overview.budget)}".')
+
+    projected = max(0, min(100, baseline + delta))
+    return WhatIfSimulationResponse(
+        scenario_title=payload.scenario_prompt.strip()[:80],
+        readiness_delta=projected - baseline,
+        projected_readiness=projected,
+        risk_impacts=impacts,
+        schedule_impact=' '.join(schedule_notes),
+        budget_impact=' '.join(budget_notes),
+        recommended_actions=actions,
+        epistemic_note=(
+            'Hypothetical trade-off model only. Saved project requirements, spans, and '
+            '"To be confirmed" fields were NOT modified.'
+        ),
+    )
