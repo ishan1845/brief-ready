@@ -153,6 +153,14 @@ export const briefReadyApi = {
     return request(`/projects/${encodeURIComponent(projectId)}`, { method: 'GET' });
   },
 
+  /** Re-hydrate a cached genuine project into an ephemeral serverless container */
+  async syncProject(project: ProjectRecord): Promise<ProjectRecord> {
+    return request('/projects/sync', {
+      method: 'POST',
+      body: JSON.stringify(project),
+    });
+  },
+
   /** Delete a project */
   async deleteProject(projectId: string): Promise<void> {
     return request(`/projects/${encodeURIComponent(projectId)}`, { method: 'DELETE' });

@@ -321,6 +321,44 @@ def delete_workspace_project(db: Session, session_id: str, project_id: str) -> b
     return True
 
 
+def sync_project_snapshot(
+    db: Session,
+    session_id: str,
+    record: ProjectRecord,
+) -> ProjectRecord | None:
+    """
+    Re-hydrates a genuine previously-saved ProjectRecord into an ephemeral
+    serverless container (e.g. Vercel /tmp SQLite cold start). Never allows
+    overwriting a project owned by a different X-Session-Id.
+    """
+    existing = db.scalar(select(ProjectModel).where(ProjectModel.id == record.id))
+    if existing and existing.session_id != session_id:
+        return None
+    if existing:
+        return _orm_to_record(existing)
+
+    model = ProjectModel(
+        id=record.id,
+        session_id=session_id,
+        title=record.title,
+        client_name=record.client_name,
+        status=record.status,
+        source_channel=record.source_channel,
+        raw_request=record.raw_request,
+        readiness_score=record.readiness_score,
+        revision=record.revision,
+        brief_json=record.brief.model_dump(),
+        summary_json=record.summary.model_dump() if record.summary else None,
+        created_at=record.created_at,
+        updated_at=record.updated_at,
+        exported_at=record.exported_at,
+    )
+    db.add(model)
+    db.commit()
+    db.refresh(model)
+    return _orm_to_record(model)
+
+
 def patch_project_brief(
     db: Session,
     session_id: str,

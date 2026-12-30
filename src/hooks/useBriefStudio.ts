@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { briefReadyApi } from '../services/api';
+import { briefReadyApi, BriefReadyApiError } from '../services/api';
 import {
   ClarificationDraftRequest,
   UpdateBriefPayload,
@@ -14,15 +14,38 @@ export function useBriefStudio(projectId: string | undefined) {
   const queryClient = useQueryClient();
   const { sessionId, notify } = useWorkspace();
 
+  /**
+   * Executes a backend mutation. If an ephemeral serverless container
+   * (Vercel /tmp SQLite) returns 404 after a cold start, re-hydrates the
+   * genuine cached snapshot once and retries the exact real API call.
+   */
+  const runWithHydration = async <T,>(fn: () => Promise<T>): Promise<T> => {
+    try {
+      return await fn();
+    } catch (err) {
+      if (projectId && err instanceof BriefReadyApiError && err.status === 404) {
+        const cached = workspaceCache.getProject(sessionId, projectId);
+        if (cached) {
+          await briefReadyApi.syncProject(cached);
+          return await fn();
+        }
+      }
+      throw err;
+    }
+  };
+
   const updateBriefMutation = useMutation({
     mutationFn: (payload: UpdateBriefPayload) => {
       if (!projectId) throw new Error('No active project selected.');
-      return briefReadyApi.updateBrief(projectId, payload);
+      return runWithHydration(() => briefReadyApi.updateBrief(projectId, payload));
     },
     onSuccess: (updatedProject) => {
       workspaceCache.saveProject(sessionId, updatedProject);
       queryClient.setQueryData(projectKeys.detail(updatedProject.id), updatedProject);
-      queryClient.setQueryData([...projectKeys.detail(updatedProject.id), sessionId], updatedProject);
+      queryClient.setQueryData(
+        [...projectKeys.detail(updatedProject.id), sessionId],
+        updatedProject
+      );
       void queryClient.invalidateQueries({ queryKey: projectKeys.all });
       void queryClient.invalidateQueries({ queryKey: projectKeys.metrics });
       notify(`Brief saved (r${updatedProject.revision}).`, 'emerald');
@@ -35,7 +58,7 @@ export function useBriefStudio(projectId: string | undefined) {
   const draftClarificationMutation = useMutation({
     mutationFn: (payload: ClarificationDraftRequest) => {
       if (!projectId) throw new Error('No active project selected.');
-      return briefReadyApi.generateClarificationDraft(projectId, payload);
+      return runWithHydration(() => briefReadyApi.generateClarificationDraft(projectId, payload));
     },
     onError: (err) => {
       notify(
@@ -48,7 +71,7 @@ export function useBriefStudio(projectId: string | undefined) {
   const simulateMutation = useMutation({
     mutationFn: (payload: WhatIfSimulationRequest) => {
       if (!projectId) throw new Error('No active project selected.');
-      return briefReadyApi.runWhatIfSimulation(projectId, payload);
+      return runWithHydration(() => briefReadyApi.runWhatIfSimulation(projectId, payload));
     },
     onError: (err) => {
       notify(err instanceof Error ? err.message : 'What-If simulation failed.', 'crimson');
@@ -58,7 +81,7 @@ export function useBriefStudio(projectId: string | undefined) {
   const exportPdfMutation = useMutation({
     mutationFn: async ({ title, revision }: { title: string; revision: number }) => {
       if (!projectId) throw new Error('No active project selected.');
-      const blob = await briefReadyApi.exportProjectPdf(projectId);
+      const blob = await runWithHydration(() => briefReadyApi.exportProjectPdf(projectId));
       const fileName = `${sanitizeFileName(title)}-r${revision}-brief.pdf`;
       triggerBrowserDownload(blob, fileName, 'application/pdf');
       return fileName;

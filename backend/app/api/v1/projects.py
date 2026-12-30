@@ -57,6 +57,18 @@ def list_projects(
     return project_service.list_workspace_projects(db, session_id, search=search, status=status, sort=sort)
 
 
+@router.post('/projects/sync', response_model=ProjectRecord)
+def sync_project(
+    payload: ProjectRecord,
+    db: Session = Depends(get_db),
+    session_id: str = Depends(get_session_id),
+) -> ProjectRecord:
+    synced = project_service.sync_project_snapshot(db, session_id, payload)
+    if not synced:
+        raise HTTPException(status_code=403, detail='Project ID belongs to another workspace.')
+    return synced
+
+
 @router.get('/projects/{project_id}', response_model=ProjectRecord)
 def get_project(
     project_id: str,
