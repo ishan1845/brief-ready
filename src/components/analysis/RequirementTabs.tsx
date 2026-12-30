@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
+import { motion } from 'framer-motion';
 import { Slash } from 'lucide-react';
 import { RequirementCategory, RequirementItem, SourceSpan } from '../../types/briefready';
-import { SlidingCartridgeRack, CartridgeItem } from '../hardware/SlidingCartridgeRack';
 import { RequirementCard } from './RequirementCard';
 import { EmptyState } from '../common/EmptyState';
 
@@ -10,6 +10,13 @@ interface RequirementTabsProps {
   activeSpan: SourceSpan | null;
   onFocusSpan: (span: SourceSpan, title: string) => void;
 }
+
+const TAB_HELP: Record<RequirementCategory, string> = {
+  confirmed: 'Confirmed = explicitly asked by client',
+  unclear: 'Unclear = vague words like “modern”, “maybe”, or “ASAP”',
+  contradiction: 'Conflicts = two statements that disagree with each other',
+  out_of_scope: 'Out of Scope = only exclusions the client stated directly',
+};
 
 export function RequirementTabs({
   requirements,
@@ -28,35 +35,11 @@ export function RequirementTabs({
     [requirements]
   );
 
-  const cartridges: CartridgeItem[] = [
-    {
-      id: 'confirmed',
-      slotCode: 'C1',
-      label: 'Confirmed',
-      badge: counts.confirmed,
-      accent: 'emerald',
-    },
-    {
-      id: 'unclear',
-      slotCode: 'U2',
-      label: 'Unclear',
-      badge: counts.unclear,
-      accent: 'amber',
-    },
-    {
-      id: 'contradiction',
-      slotCode: 'X3',
-      label: 'Contradictions',
-      badge: counts.contradiction,
-      accent: 'crimson',
-    },
-    {
-      id: 'out_of_scope',
-      slotCode: 'O4',
-      label: 'Out of Scope',
-      badge: counts.out_of_scope,
-      accent: 'cyan',
-    },
+  const tabs: Array<{ id: RequirementCategory; label: string; count: number }> = [
+    { id: 'confirmed', label: 'Confirmed', count: counts.confirmed },
+    { id: 'unclear', label: 'Unclear', count: counts.unclear },
+    { id: 'contradiction', label: 'Conflicts', count: counts.contradiction },
+    { id: 'out_of_scope', label: 'Out of Scope', count: counts.out_of_scope },
   ];
 
   const filtered = useMemo(
@@ -66,30 +49,64 @@ export function RequirementTabs({
 
   return (
     <div className="space-y-4">
-      <SlidingCartridgeRack
-        items={cartridges}
-        activeId={activeTab}
-        onChange={(id) => setActiveTab(id as RequirementCategory)}
-        layoutId="analysis-req-cartridge"
-      />
+      <div className="rounded-[24px] border border-line-subtle bg-white p-2 shadow-bento">
+        <div className="flex flex-wrap gap-1.5" role="tablist">
+          {tabs.map((tab) => {
+            const isActive = tab.id === activeTab;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={isActive}
+                onClick={() => setActiveTab(tab.id)}
+                className={`relative flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition-colors ${
+                  isActive
+                    ? 'text-white'
+                    : 'text-ink-secondary hover:bg-cloud-100 hover:text-ink-primary'
+                }`}
+              >
+                {isActive && (
+                  <motion.span
+                    layoutId="analysis-bento-tab"
+                    transition={{ type: 'spring', stiffness: 420, damping: 34 }}
+                    className="absolute inset-0 rounded-full bg-graphite-900"
+                  />
+                )}
+                <span className="relative z-10 flex items-center gap-2">
+                  <span>{tab.label}</span>
+                  <span
+                    className={`rounded-full px-2 py-0.5 text-xs font-bold tabular-nums ${
+                      isActive
+                        ? 'bg-sunshine text-graphite-900'
+                        : 'bg-cloud-200 text-ink-secondary'
+                    }`}
+                  >
+                    {tab.count}
+                  </span>
+                </span>
+              </button>
+            );
+          })}
+        </div>
+        <p className="px-3 pb-1 pt-2 text-xs text-ink-secondary">{TAB_HELP[activeTab]}</p>
+      </div>
 
       {filtered.length === 0 ? (
         activeTab === 'out_of_scope' ? (
           <EmptyState
             icon={Slash}
-            code="OUT_OF_SCOPE_GUARDRAIL"
-            title="No explicit exclusions stated in client request."
-            description="No explicit exclusions stated in client request. Add confirmed exclusions manually or confirm with client."
+            title="No exclusions were stated by the client"
+            description="No exclusions were stated by the client. Add confirmed exclusions manually or ask the client first."
           />
         ) : (
           <EmptyState
-            code={`NO_${activeTab.toUpperCase()}`}
-            title={`No ${activeTab.replace('_', ' ')} items in this analysis`}
-            description="BriefReady never fabricates items to fill empty categories. Only evidence extracted from the client text appears here."
+            title={`No ${activeTab.replace('_', ' ')} items found`}
+            description="BriefReady never invents items just to fill a tab. Only verified evidence from the client's wording appears here."
           />
         )
       ) : (
-        <div className="space-y-3">
+        <div className="space-y-3.5">
           {filtered.map((item) => {
             const isSelected = Boolean(
               activeSpan &&

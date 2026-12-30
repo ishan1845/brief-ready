@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Check, Copy } from 'lucide-react';
+import { useToast } from './ToastProvider';
 
 interface CopyButtonProps {
   text: string;
@@ -15,14 +16,12 @@ export function CopyButton({
   className = '',
 }: CopyButtonProps) {
   const [copied, setCopied] = useState(false);
+  const { showToast } = useToast();
 
   const handleCopy = async () => {
     try {
       await navigator.clipboard.writeText(text);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 1800);
     } catch {
-      // Fallback
       const textarea = document.createElement('textarea');
       textarea.value = text;
       textarea.style.position = 'fixed';
@@ -31,25 +30,26 @@ export function CopyButton({
       textarea.select();
       document.execCommand('copy');
       document.body.removeChild(textarea);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 1800);
     }
+    setCopied(true);
+    showToast('Copied to clipboard.', 'success');
+    window.setTimeout(() => setCopied(false), 1800);
   };
 
   return (
     <button
       type="button"
       onClick={() => void handleCopy()}
-      className={`tactile-btn py-1.5 px-2.5 text-[10px] ${className}`}
+      className={`btn-secondary px-3.5 py-1.5 text-xs ${className}`}
     >
       {copied ? (
         <>
-          <Check className="h-3 w-3 text-signal-emerald" />
-          <span className="text-signal-emerald">{copiedLabel}</span>
+          <Check className="h-3.5 w-3.5 text-[#15803D]" />
+          <span className="text-[#15803D]">{copiedLabel}</span>
         </>
       ) : (
         <>
-          <Copy className="h-3 w-3" />
+          <Copy className="h-3.5 w-3.5" />
           <span>{label}</span>
         </>
       )}

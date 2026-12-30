@@ -1,4 +1,5 @@
 import { AlertTriangle, RefreshCw, WifiOff } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { API_BASE_URL, toReadableApiError } from '../../services/api';
 
 interface ErrorBannerProps {
@@ -10,7 +11,7 @@ interface ErrorBannerProps {
 
 export function ErrorBanner({
   error,
-  title = 'Backend Signal Fault',
+  title = 'Could not reach the backend',
   onRetry,
   className = '',
 }: ErrorBannerProps) {
@@ -18,64 +19,64 @@ export function ErrorBanner({
   const parsed = toReadableApiError(error);
   const Icon = parsed.isNetworkError ? WifiOff : AlertTriangle;
 
+  const isStaleProject =
+    parsed.status === 404 &&
+    parsed.message.trim().toLowerCase().includes('project not found');
+
   return (
     <div
-      className={`rounded-[6px] border border-signal-crimson/40 bg-[#fef2f2] p-4 shadow-chassis ${className}`}
+      className={`rounded-[20px] border border-[#FECACA] bg-[#FEF2F2] p-4 sm:p-5 ${className}`}
       role="alert"
     >
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="flex min-w-0 items-start gap-3">
-          <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-[4px] border border-signal-crimson/35 bg-white text-signal-crimson shadow-tactile">
-            <Icon className="h-4 w-4" />
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="flex min-w-0 items-start gap-3.5">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white text-[#B91C1C] shadow-pill">
+            <Icon className="h-5 w-5" />
           </div>
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-[#b91c1c]">
-                {title}
-              </span>
+              <span className="text-sm font-bold text-[#991B1B]">{title}</span>
               {parsed.status > 0 && (
-                <span className="rounded-[2px] border border-signal-crimson/35 bg-white px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[#b91c1c]">
+                <span className="rounded-full bg-white px-2.5 py-0.5 text-xs font-semibold text-[#B91C1C] tabular-nums">
                   HTTP {parsed.status}
                 </span>
               )}
             </div>
-            <p className="mt-1 text-xs font-medium text-ink-primary">{parsed.message}</p>
+            <p className="mt-1 text-sm text-[#7F1D1D]">{parsed.message}</p>
             {parsed.detail && parsed.detail !== parsed.message && (
-              <p className="mt-1 break-words font-mono text-[11px] text-ink-secondary">
+              <p className="mt-1 break-words font-mono text-xs text-[#991B1B]/80">
                 {parsed.detail}
               </p>
             )}
             {parsed.isNetworkError && (
-              <p className="mt-2 font-mono text-[10px] text-ink-secondary">
-                Tip: Start the BriefReady FastAPI backend and verify{' '}
-                <code className="font-semibold text-[#c23b1c]">VITE_API_BASE_URL</code>{' '}
-                (currently <code className="font-semibold text-[#c23b1c]">{API_BASE_URL}</code>
-                ). No fake results are substituted.
+              <p className="mt-2 text-xs text-[#991B1B]">
+                Make sure your FastAPI server is running at{' '}
+                <code className="rounded bg-white px-1.5 py-0.5 font-mono font-semibold">
+                  {API_BASE_URL}
+                </code>
+                . BriefReady never displays fake fallback AI results.
               </p>
             )}
-            {parsed.status === 404 &&
-              parsed.message.trim().toLowerCase() === 'not found' && (
-              <p className="mt-2 font-mono text-[10px] text-ink-secondary">
-                Route mismatch: A server responded at{' '}
-                <code className="font-semibold text-[#c23b1c]">{API_BASE_URL}</code>, but it does
-                not expose BriefReady&apos;s <code className="font-semibold">/api/v1/*</code>{' '}
-                endpoints. Check if another FastAPI app is using that port, or update{' '}
-                <code className="font-semibold">VITE_API_BASE_URL</code> in <code>.env</code>.
+            {parsed.status === 404 && parsed.message.trim().toLowerCase() === 'not found' && (
+              <p className="mt-2 text-xs text-[#991B1B]">
+                A server responded at{' '}
+                <code className="rounded bg-white px-1.5 py-0.5 font-mono">{API_BASE_URL}</code>
+                , but it does not expose BriefReady&apos;s <code>/api/v1/*</code> routes. Check{' '}
+                <code>VITE_API_BASE_URL</code> in <code>.env</code>.
               </p>
             )}
-            {parsed.status === 404 &&
-              parsed.message.trim().toLowerCase().includes('project not found') && (
-              <p className="mt-2 font-mono text-[10px] text-ink-secondary">
-                This URL points to a project ID that no longer exists in your current guest
-                workspace (for example, after a database reset or session rotation). Go to{' '}
-                <a href="/analysis" className="font-semibold text-[#c23b1c] underline">
+            {isStaleProject && (
+              <p className="mt-2 text-xs text-[#991B1B]">
+                This link points to an older project ID that is no longer stored in your current
+                workspace. Start fresh in{' '}
+                <Link to="/analysis" className="font-semibold underline">
                   New Analysis
-                </a>{' '}
-                or{' '}
-                <a href="/dashboard" className="font-semibold text-[#c23b1c] underline">
+                </Link>{' '}
+                or visit your{' '}
+                <Link to="/dashboard" className="font-semibold underline">
                   Dashboard
-                </a>{' '}
-                to continue.
+                </Link>
+                .
               </p>
             )}
           </div>
@@ -85,9 +86,9 @@ export function ErrorBanner({
           <button
             type="button"
             onClick={onRetry}
-            className="tactile-btn-crimson shrink-0 py-1.5 text-[10px]"
+            className="btn-danger-soft shrink-0 px-4 py-2 text-xs"
           >
-            <RefreshCw className="h-3 w-3" />
+            <RefreshCw className="h-3.5 w-3.5" />
             <span>Retry</span>
           </button>
         )}

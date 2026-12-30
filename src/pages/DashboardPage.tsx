@@ -1,24 +1,17 @@
 import { useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
-import { Lock, Plus, Search, SlidersHorizontal } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { Plus, Search } from 'lucide-react';
 import { AppShell } from '../components/layout/AppShell';
-import { OverviewCards } from '../components/dashboard/OverviewCards';
+import { OverviewBentoGrid } from '../components/dashboard/OverviewBentoGrid';
 import { RecentProjectsTable } from '../components/dashboard/RecentProjectsTable';
-import { HardwareCard } from '../components/hardware/HardwareCard';
 import { ErrorBanner } from '../components/common/ErrorBanner';
-import { LedBadge } from '../components/hardware/LedBadge';
 import {
   useDashboardMetrics,
   useDeleteProject,
   useProjectsList,
 } from '../hooks/useProjects';
-import { useWorkspace } from '../context/WorkspaceContext';
 
 export function DashboardPage() {
-  const [searchParams, setSearchParams] = useSearchParams();
-  const showAuthNotice = searchParams.get('auth') === 'optional';
-  const { sessionId, apiBaseUrl } = useWorkspace();
-
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [sortBy, setSortBy] = useState('updated_desc');
@@ -39,48 +32,20 @@ export function DashboardPage() {
 
   return (
     <AppShell
-      title="Workspace Dashboard"
-      subtitle={`Guest Bay · X-Session-Id: ${sessionId}`}
+      title="Dashboard"
+      subtitle="Overview of your client requests, clarity scores, and briefs."
       actions={
-        <Link to="/analysis" className="tactile-btn-primary py-1.5 text-[10px]">
-          <Plus className="h-3.5 w-3.5" />
+        <Link to="/analysis" className="btn-primary">
+          <Plus className="h-4 w-4 text-sunshine" />
           <span>Analyze Request</span>
         </Link>
       }
     >
       <div className="space-y-5">
-        {showAuthNotice && (
-          <div className="chassis-panel flex flex-wrap items-center justify-between gap-3 border-signal-orange/35 bg-white p-4">
-            <div className="flex items-start gap-3">
-              <Lock className="mt-0.5 h-4 w-4 text-[#c23b1c]" />
-              <div>
-                <div className="font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-[#c23b1c]">
-                  Zero Login Wall Active — Account Sign-In Optional
-                </div>
-                <p className="mt-0.5 text-xs text-ink-secondary">
-                  You already have full access inside your anonymous Guest Workspace (
-                  <code className="text-ink-primary">{sessionId}</code>). Connect an auth
-                  provider in FastAPI whenever you want multi-device sync.
-                </p>
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={() => {
-                searchParams.delete('auth');
-                setSearchParams(searchParams);
-              }}
-              className="tactile-btn py-1.5 text-[10px]"
-            >
-              Dismiss
-            </button>
-          </div>
-        )}
-
         {(metricsQuery.error || projectsQuery.error) && (
           <ErrorBanner
             error={metricsQuery.error || projectsQuery.error}
-            title="Could Not Load Workspace Data"
+            title="Could not load workspace"
             onRetry={() => {
               void metricsQuery.refetch();
               void projectsQuery.refetch();
@@ -88,59 +53,52 @@ export function DashboardPage() {
           />
         )}
 
-        <OverviewCards metrics={metricsQuery.data} isLoading={metricsQuery.isLoading} />
+        <OverviewBentoGrid metrics={metricsQuery.data} isLoading={metricsQuery.isLoading} />
 
-        <HardwareCard
-          code="PRJ-BAY"
-          title="Recent Analyzed Projects"
-          subtitle={`Synced live with ${apiBaseUrl}`}
-          bodyClassName="p-0"
-          headerRight={
-            <LedBadge
-              label={`${projectsQuery.data?.length ?? 0} RECORDS`}
-              color="cyan"
-              size="xs"
-            />
-          }
-        >
-          {/* Filter / search bar */}
-          <div className="flex flex-col gap-3 border-b border-chassis-700 bg-chassis-850/60 p-4 sm:flex-row sm:items-center sm:justify-between">
-            <div className="relative flex-1 sm:max-w-sm">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ink-dim" />
-              <input
-                type="text"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search project or client..."
-                className="hardware-input pl-9"
-              />
+        <section className="overflow-hidden rounded-[24px] border border-line-subtle bg-white shadow-bento">
+          <div className="flex flex-col gap-3 border-b border-line-subtle px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+            <div>
+              <h2 className="text-lg font-bold text-ink-primary">Your Projects</h2>
+              <p className="text-xs text-ink-secondary">
+                Click any project to review quotes, answer open questions, or export PDF.
+              </p>
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              <div className="flex items-center gap-1.5 text-ink-dim">
-                <SlidersHorizontal className="h-3.5 w-3.5" />
-                <span className="font-mono text-[10px] uppercase">Filter</span>
+              <div className="relative min-w-[200px] flex-1 sm:w-56 sm:flex-none">
+                <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-muted" />
+                <input
+                  type="text"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Search projects…"
+                  className="bento-pill-input py-2 pl-10 text-xs"
+                />
               </div>
+
               <select
                 value={statusFilter}
                 onChange={(e) => setStatusFilter(e.target.value)}
-                className="hardware-input w-auto"
+                className="bento-pill-input w-auto py-2 text-xs font-medium"
+                aria-label="Filter by status"
               >
-                <option value="all">All Statuses</option>
+                <option value="all">All statuses</option>
                 <option value="analyzed">Analyzed</option>
-                <option value="in_review">In Review</option>
-                <option value="clarification_pending">Awaiting Client</option>
-                <option value="ready_for_export">Ready for Export</option>
+                <option value="in_review">In review</option>
+                <option value="clarification_pending">Needs client reply</option>
+                <option value="ready_for_export">Ready to export</option>
                 <option value="exported">Exported</option>
               </select>
+
               <select
                 value={sortBy}
                 onChange={(e) => setSortBy(e.target.value)}
-                className="hardware-input w-auto"
+                className="bento-pill-input w-auto py-2 text-xs font-medium"
+                aria-label="Sort projects"
               >
-                <option value="updated_desc">Latest Updated</option>
-                <option value="readiness_desc">Highest Readiness</option>
-                <option value="readiness_asc">Lowest Readiness</option>
+                <option value="updated_desc">Newest first</option>
+                <option value="readiness_desc">Highest readiness</option>
+                <option value="readiness_asc">Lowest readiness</option>
               </select>
             </div>
           </div>
@@ -151,7 +109,7 @@ export function DashboardPage() {
             onDelete={handleDelete}
             deletingId={deleteMutation.isPending ? (deleteMutation.variables ?? null) : null}
           />
-        </HardwareCard>
+        </section>
       </div>
     </AppShell>
   );

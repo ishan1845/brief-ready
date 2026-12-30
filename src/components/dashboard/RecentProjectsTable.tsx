@@ -1,9 +1,8 @@
 import { Link } from 'react-router-dom';
-import { ArrowUpRight, FileDown, FileSliders, FolderOpen, Trash2 } from 'lucide-react';
+import { ArrowRight, FileDown, FilePenLine, FolderOpen, Trash2 } from 'lucide-react';
 import { ProjectListItem } from '../../types/briefready';
-import { LedBadge, LedColor } from '../hardware/LedBadge';
-import { ReadinessMeter } from '../common/ReadinessMeter';
-import { TbcBadge } from '../common/TbcBadge';
+import { ReadinessBar } from '../common/ReadinessBar';
+import { TbcPill } from '../common/TbcPill';
 import { EmptyState } from '../common/EmptyState';
 import { formatRelativeTime, isTbcValue } from '../../utils/readiness';
 
@@ -14,13 +13,13 @@ interface RecentProjectsTableProps {
   deletingId?: string | null;
 }
 
-const STATUS_BADGE: Record<ProjectListItem['status'], { label: string; color: LedColor }> = {
-  draft: { label: 'DRAFT', color: 'muted' },
-  analyzed: { label: 'ANALYZED', color: 'cyan' },
-  in_review: { label: 'IN REVIEW', color: 'amber' },
-  clarification_pending: { label: 'AWAITING CLIENT', color: 'amber' },
-  ready_for_export: { label: 'READY', color: 'emerald' },
-  exported: { label: 'EXPORTED', color: 'emerald' },
+const STATUS_PILL: Record<ProjectListItem['status'], { label: string; cls: string }> = {
+  draft: { label: 'Draft', cls: 'pill-neutral' },
+  analyzed: { label: 'Analyzed', cls: 'pill-unclear' },
+  in_review: { label: 'In Review', cls: 'pill-unclear' },
+  clarification_pending: { label: 'Needs Client Reply', cls: 'pill-missing' },
+  ready_for_export: { label: 'Ready to Export', cls: 'pill-confirmed' },
+  exported: { label: 'Exported', cls: 'pill-confirmed' },
 };
 
 export function RecentProjectsTable({
@@ -31,12 +30,9 @@ export function RecentProjectsTable({
 }: RecentProjectsTableProps) {
   if (isLoading) {
     return (
-      <div className="space-y-2 p-4">
-        {Array.from({ length: 4 }).map((_, idx) => (
-          <div
-            key={idx}
-            className="h-14 w-full animate-pulse rounded-[3px] border border-chassis-700 bg-chassis-900"
-          />
+      <div className="space-y-3 p-5">
+        {Array.from({ length: 3 }).map((_, idx) => (
+          <div key={idx} className="h-16 animate-pulse rounded-[16px] bg-cloud-100" />
         ))}
       </div>
     );
@@ -44,16 +40,15 @@ export function RecentProjectsTable({
 
   if (projects.length === 0) {
     return (
-      <div className="p-4">
+      <div className="p-5">
         <EmptyState
           icon={FolderOpen}
-          code="BAY_EMPTY"
-          title="No projects analyzed in this guest bay yet"
-          description="Paste a raw client email, chat thread, or RFP notes in Request Analysis to extract evidence-backed requirements and detect hidden contradictions."
+          title="No projects analyzed yet"
+          description="Paste your first messy client email or WhatsApp message to see confirmed requirements, unclear asks, and missing decisions instantly."
           action={
-            <Link to="/analysis" className="tactile-btn-primary">
+            <Link to="/analysis" className="btn-primary">
               <span>Analyze First Request</span>
-              <ArrowUpRight className="h-3.5 w-3.5" />
+              <ArrowRight className="h-4 w-4" />
             </Link>
           }
         />
@@ -63,138 +58,115 @@ export function RecentProjectsTable({
 
   return (
     <div className="overflow-x-auto">
-      <table className="w-full min-w-[780px] border-collapse text-left">
+      <table className="w-full min-w-[820px] border-collapse text-left">
         <thead>
-          <tr className="border-b border-chassis-700 bg-chassis-850">
-            <th className="telemetry-label px-4 py-3">Project / Client</th>
-            <th className="telemetry-label px-4 py-3">Status</th>
-            <th className="telemetry-label px-4 py-3">Readiness</th>
-            <th className="telemetry-label px-4 py-3">Scope Signals</th>
-            <th className="telemetry-label px-4 py-3">Deadline</th>
-            <th className="telemetry-label px-4 py-3">Updated</th>
-            <th className="telemetry-label px-4 py-3 text-right">Actions</th>
+          <tr className="border-b border-line-subtle bg-cloud-50 text-xs font-semibold text-ink-secondary">
+            <th className="px-6 py-3.5">Project & Client</th>
+            <th className="px-4 py-3.5">Status</th>
+            <th className="px-4 py-3.5">Readiness</th>
+            <th className="px-4 py-3.5">Breakdown</th>
+            <th className="px-4 py-3.5">Deadline</th>
+            <th className="px-4 py-3.5">Updated</th>
+            <th className="px-6 py-3.5 text-right">Actions</th>
           </tr>
         </thead>
-        <tbody className="divide-y divide-chassis-700/70">
+        <tbody className="divide-y divide-line-subtle">
           {projects.map((project) => {
-            const status = STATUS_BADGE[project.status] ?? {
-              label: project.status.toUpperCase(),
-              color: 'muted' as LedColor,
+            const st = STATUS_PILL[project.status] ?? {
+              label: project.status,
+              cls: 'pill-neutral',
             };
-
             return (
               <tr
                 key={project.id}
-                className="group transition-colors hover:bg-white/80"
+                className="transition-colors hover:bg-cloud-50/80"
               >
-                <td className="px-4 py-3.5">
+                <td className="px-6 py-4">
                   <Link
                     to={`/brief/${project.id}`}
-                    className="block font-display text-sm font-medium text-ink-primary transition-colors group-hover:text-[#c23b1c]"
+                    className="block text-sm font-bold text-ink-primary hover:underline"
                   >
                     {project.title}
                   </Link>
-                  <div className="mt-0.5 flex items-center gap-2 font-mono text-[10px] text-ink-muted">
-                    <span>{project.client_name || 'Client TBC'}</span>
-                    <span className="text-ink-dim">·</span>
-                    <span className="uppercase">{project.source_channel.replace('_', ' ')}</span>
-                    <span className="text-ink-dim">·</span>
-                    <span>r{project.revision}</span>
+                  <div className="mt-0.5 text-xs text-ink-secondary">
+                    {project.client_name || 'Client TBC'} ·{' '}
+                    <span className="capitalize">
+                      {project.source_channel.replace('_', ' ')}
+                    </span>{' '}
+                    · r{project.revision}
                   </div>
                 </td>
 
-                <td className="px-4 py-3.5">
-                  <LedBadge label={status.label} color={status.color} size="xs" />
+                <td className="px-4 py-4">
+                  <span className={st.cls}>{st.label}</span>
                 </td>
 
-                <td className="px-4 py-3.5">
-                  <ReadinessMeter
-                    score={project.readiness_score}
-                    size="sm"
-                    className="w-36"
-                  />
+                <td className="px-4 py-4">
+                  <ReadinessBar score={project.readiness_score} size="sm" className="w-36" />
                 </td>
 
-                <td className="px-4 py-3.5">
-                  <div className="flex flex-wrap items-center gap-1.5 font-mono text-[10px]">
-                    <span
-                      className="rounded-[2px] border border-signal-emerald/30 bg-signal-emerald/10 px-1.5 py-0.5 text-[#15803d]"
-                      title="Confirmed requirements"
-                    >
-                      {project.confirmed_count}C
+                <td className="px-4 py-4">
+                  <div className="flex flex-wrap items-center gap-1.5 tabular-nums">
+                    <span className="pill-confirmed px-2.5 py-0.5">
+                      {project.confirmed_count} OK
                     </span>
-                    <span
-                      className="rounded-[2px] border border-signal-amber/30 bg-signal-amber/10 px-1.5 py-0.5 text-[#b45309]"
-                      title="Unclear requirements"
-                    >
-                      {project.unclear_count}U
+                    <span className="pill-unclear px-2.5 py-0.5">
+                      {project.unclear_count} Unclear
                     </span>
                     {project.contradiction_count > 0 && (
-                      <span
-                        className="rounded-[2px] border border-signal-crimson/35 bg-signal-crimson/10 px-1.5 py-0.5 text-[#b91c1c]"
-                        title="Contradictions detected"
-                      >
-                        {project.contradiction_count}!
-                      </span>
-                    )}
-                    {project.tbc_fields_count > 0 && (
-                      <span
-                        className="rounded-[2px] border border-dashed border-chassis-500 px-1.5 py-0.5 text-ink-muted"
-                        title="Unresolved brief fields marked To be confirmed"
-                      >
-                        {project.tbc_fields_count} TBC
+                      <span className="pill-missing px-2.5 py-0.5">
+                        {project.contradiction_count} Conflict
                       </span>
                     )}
                   </div>
                 </td>
 
-                <td className="px-4 py-3.5">
+                <td className="px-4 py-4">
                   {isTbcValue(project.deadline) ? (
-                    <TbcBadge />
+                    <TbcPill />
                   ) : (
-                    <span className="font-mono text-xs text-ink-secondary">
+                    <span className="text-sm font-medium text-ink-primary">
                       {project.deadline}
                     </span>
                   )}
                 </td>
 
-                <td className="px-4 py-3.5 font-mono text-[11px] text-ink-muted">
+                <td className="px-4 py-4 text-xs text-ink-secondary">
                   {formatRelativeTime(project.updated_at)}
                 </td>
 
-                <td className="px-4 py-3.5 text-right">
+                <td className="px-6 py-4 text-right">
                   <div className="inline-flex items-center justify-end gap-1.5">
                     <Link
                       to={`/analysis/${project.id}`}
-                      className="tactile-btn px-2 py-1.5 text-[10px]"
-                      title="Inspect evidence & source spans"
+                      className="btn-secondary px-3 py-1.5 text-xs"
                     >
-                      Evidence
+                      Quotes
                     </Link>
                     <Link
                       to={`/brief/${project.id}`}
-                      className="tactile-btn-primary px-2 py-1.5 text-[10px]"
-                      title="Open in Brief Studio"
+                      className="btn-primary px-3 py-1.5 text-xs"
                     >
-                      <FileSliders className="h-3 w-3" />
-                      <span>Studio</span>
+                      <FilePenLine className="h-3.5 w-3.5" />
+                      <span>Edit</span>
                     </Link>
                     <Link
                       to={`/exports/${project.id}`}
-                      className="tactile-btn px-2 py-1.5 text-[10px]"
-                      title="Export PDF"
+                      className="btn-secondary p-2"
+                      title="Export A4 PDF"
+                      aria-label={`Export ${project.title}`}
                     >
-                      <FileDown className="h-3 w-3" />
+                      <FileDown className="h-3.5 w-3.5" />
                     </Link>
                     <button
                       type="button"
                       onClick={() => onDelete(project.id)}
                       disabled={deletingId === project.id}
-                      className="tactile-btn px-2 py-1.5 text-ink-muted hover:border-signal-crimson/50 hover:text-[#b91c1c]"
+                      className="rounded-full p-2 text-ink-muted transition-colors hover:bg-[#FEE2E2] hover:text-[#B91C1C]"
                       title="Delete project"
                       aria-label={`Delete ${project.title}`}
                     >
-                      <Trash2 className="h-3 w-3" />
+                      <Trash2 className="h-3.5 w-3.5" />
                     </button>
                   </div>
                 </td>

@@ -1,15 +1,15 @@
 import { useEffect } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import {
+  ArrowRight,
   FileCode2,
   FileDown,
   FileJson,
   Loader2,
   Printer,
-  ArrowRight,
 } from 'lucide-react';
 import { AppShell } from '../components/layout/AppShell';
-import { HardwareCard } from '../components/hardware/HardwareCard';
+import { WorkflowStepper } from '../components/layout/WorkflowStepper';
 import { PdfPreviewSheet } from '../components/export/PdfPreviewSheet';
 import { ProjectHistoryTable } from '../components/export/ProjectHistoryTable';
 import { ErrorBanner } from '../components/common/ErrorBanner';
@@ -37,90 +37,77 @@ export function ExportHistoryPage() {
 
   const project = projectQuery.data;
 
-  const handleDownloadMarkdown = () => {
+  const handleMarkdown = () => {
     if (!project) return;
     const md = project.brief.final_summary_markdown || generateBriefMarkdown(project);
-    const fileName = `${sanitizeFileName(project.title)}-r${project.revision}.md`;
-    triggerBrowserDownload(md, fileName, 'text/markdown;charset=utf-8');
-    notify(`Downloaded ${fileName}`, 'cyan');
+    const name = `${sanitizeFileName(project.title)}-r${project.revision}.md`;
+    triggerBrowserDownload(md, name, 'text/markdown;charset=utf-8');
+    notify(`Downloaded ${name}`, 'emerald');
   };
 
-  const handleDownloadJson = () => {
+  const handleJson = () => {
     if (!project) return;
-    const fileName = `${sanitizeFileName(project.title)}-r${project.revision}.json`;
-    triggerBrowserDownload(JSON.stringify(project, null, 2), fileName, 'application/json');
-    notify(`Downloaded ${fileName}`, 'cyan');
-  };
-
-  const handleExportPdf = () => {
-    if (!project) return;
-    void studio.exportPdf({ title: project.title, revision: project.revision });
+    const name = `${sanitizeFileName(project.title)}-r${project.revision}.json`;
+    triggerBrowserDownload(JSON.stringify(project, null, 2), name, 'application/json');
+    notify(`Downloaded ${name}`, 'emerald');
   };
 
   return (
     <AppShell
       title={project ? `Export · ${project.title}` : 'Export & History'}
-      subtitle="Generate client-ready PDF, Markdown & JSON artifacts with revision audit log"
+      subtitle="Preview, download your branded A4 PDF brief, and track past exports."
       actions={
         project ? (
           <div className="no-print flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={handleDownloadMarkdown}
-              className="tactile-btn py-1.5 text-[10px]"
-            >
+            <button type="button" onClick={handleMarkdown} className="btn-secondary px-3.5 py-2 text-xs">
               <FileCode2 className="h-3.5 w-3.5" />
               <span>Markdown</span>
             </button>
-            <button
-              type="button"
-              onClick={handleDownloadJson}
-              className="tactile-btn py-1.5 text-[10px]"
-            >
+            <button type="button" onClick={handleJson} className="btn-secondary px-3.5 py-2 text-xs">
               <FileJson className="h-3.5 w-3.5" />
               <span>JSON</span>
             </button>
-            <button
-              type="button"
-              onClick={() => window.print()}
-              className="tactile-btn py-1.5 text-[10px]"
-            >
+            <button type="button" onClick={() => window.print()} className="btn-secondary px-3.5 py-2 text-xs">
               <Printer className="h-3.5 w-3.5" />
               <span>Print</span>
             </button>
             <button
               type="button"
               disabled={studio.isExportingPdf}
-              onClick={handleExportPdf}
-              className="tactile-btn-emerald py-1.5 text-[10px]"
+              onClick={() =>
+                void studio.exportPdf({ title: project.title, revision: project.revision })
+              }
+              className="btn-sunshine px-4 py-2 text-xs"
             >
               {studio.isExportingPdf ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
               ) : (
                 <FileDown className="h-3.5 w-3.5" />
               )}
-              <span>Export PDF (API)</span>
+              <span>Export A4 PDF</span>
             </button>
           </div>
         ) : undefined
       }
     >
+      <WorkflowStepper currentStep={3} projectId={project?.id ?? projectId} />
+
       <div className="space-y-6">
         {studio.exportError ? (
-          <ErrorBanner error={studio.exportError} title="FastAPI PDF Export Fault" />
+          <ErrorBanner error={studio.exportError} title="PDF export failed" />
         ) : null}
 
         {projectId && projectQuery.isLoading && (
-          <div className="chassis-panel flex items-center justify-center gap-3 p-12 font-mono text-xs text-ink-muted">
-            <Loader2 className="h-4 w-4 animate-spin text-[#c23b1c]" />
-            <span>Rendering export preview sheet...</span>
+          <div className="bento-card flex items-center justify-center gap-3 py-14 text-sm text-ink-secondary">
+            <Loader2 className="h-5 w-5 animate-spin text-graphite-900" />
+            <span>Building PDF preview…</span>
           </div>
         )}
 
         {projectId && projectQuery.error && (
           <ErrorBanner
             error={projectQuery.error}
-            title="Could Not Load Project For Export"
+            title="Could not load project"
             onRetry={() => void projectQuery.refetch()}
           />
         )}
@@ -130,41 +117,40 @@ export function ExportHistoryPage() {
         ) : !projectId ? (
           <EmptyState
             icon={FileDown}
-            code="SELECT_EXPORT_TARGET"
-            title="Choose a project from Dashboard or History to preview PDF"
-            description="Open any analyzed project to inspect the print-ready evidence-backed sheet and export PDF, Markdown, or JSON."
+            title="Pick a project to preview its PDF"
+            description="Open any analyzed project from your Dashboard to review and export its final client brief."
             action={
-              <Link to="/dashboard" className="tactile-btn-primary">
+              <Link to="/dashboard" className="btn-primary">
                 <span>Browse Projects</span>
-                <ArrowRight className="h-3.5 w-3.5" />
+                <ArrowRight className="h-4 w-4" />
               </Link>
             }
           />
         ) : null}
 
-        <div className="no-print">
-          <HardwareCard
-            code="LOG-EXP"
-            title="Export & Revision History"
-            subtitle="Audit log retrieved from FastAPI /exports"
-            bodyClassName="p-0"
-          >
-            {exportsQuery.error ? (
-              <div className="p-4">
-                <ErrorBanner
-                  error={exportsQuery.error}
-                  title="Could Not Fetch Export History"
-                  onRetry={() => void exportsQuery.refetch()}
-                />
-              </div>
-            ) : (
-              <ProjectHistoryTable
-                exportsList={exportsQuery.data ?? []}
-                isLoading={exportsQuery.isLoading}
+        <section className="no-print overflow-hidden rounded-[24px] border border-line-subtle bg-white shadow-bento">
+          <div className="border-b border-line-subtle px-6 py-4">
+            <h2 className="text-lg font-bold text-ink-primary">Export History</h2>
+            <p className="text-xs text-ink-secondary">
+              Every PDF you generate is logged here with its version and readiness score.
+            </p>
+          </div>
+
+          {exportsQuery.error ? (
+            <div className="p-5">
+              <ErrorBanner
+                error={exportsQuery.error}
+                title="Could not load export history"
+                onRetry={() => void exportsQuery.refetch()}
               />
-            )}
-          </HardwareCard>
-        </div>
+            </div>
+          ) : (
+            <ProjectHistoryTable
+              exportsList={exportsQuery.data ?? []}
+              isLoading={exportsQuery.isLoading}
+            />
+          )}
+        </section>
       </div>
     </AppShell>
   );

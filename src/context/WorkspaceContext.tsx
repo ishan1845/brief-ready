@@ -6,6 +6,7 @@ import {
   resetSessionId,
   setWorkspaceLabel as persistWorkspaceLabel,
 } from '../utils/session';
+import { ToastTone, useToast } from '../components/common/ToastProvider';
 
 export type ApiConnectionStatus = 'checking' | 'online' | 'offline';
 
@@ -21,20 +22,18 @@ interface WorkspaceContextValue {
   setWorkspaceLabel: (label: string) => void;
   regenerateGuestSession: () => void;
   recheckApiHealth: () => Promise<void>;
-  toast: { id: number; tone: 'emerald' | 'amber' | 'crimson' | 'cyan'; message: string } | null;
   notify: (message: string, tone?: 'emerald' | 'amber' | 'crimson' | 'cyan') => void;
-  dismissToast: () => void;
 }
 
 const WorkspaceContext = createContext<WorkspaceContextValue | undefined>(undefined);
 
 export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
+  const { showToast } = useToast();
   const [sessionId, setSessionId] = useState<string>(() => getOrCreateSessionId());
   const [workspaceLabel, setLabelState] = useState<string>(() => getWorkspaceLabel());
   const [apiStatus, setApiStatus] = useState<ApiConnectionStatus>('checking');
   const [apiModel, setApiModel] = useState<string | null>(null);
   const [activeProjectId, setActiveProjectId] = useState<string | null>(null);
-  const [toast, setToast] = useState<WorkspaceContextValue['toast']>(null);
 
   const recheckApiHealth = useCallback(async () => {
     setApiStatus('checking');
@@ -54,7 +53,7 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
 
   const setWorkspaceLabel = useCallback((label: string) => {
     persistWorkspaceLabel(label);
-    setLabelState(label.trim() || 'Guest Hardware Bay');
+    setLabelState(label.trim() || 'Guest Workspace');
   }, []);
 
   const regenerateGuestSession = useCallback(() => {
@@ -65,18 +64,16 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
 
   const notify = useCallback(
     (message: string, tone: 'emerald' | 'amber' | 'crimson' | 'cyan' = 'cyan') => {
-      setToast({ id: Date.now(), tone, message });
+      const map: Record<typeof tone, ToastTone> = {
+        emerald: 'success',
+        amber: 'warning',
+        crimson: 'error',
+        cyan: 'info',
+      };
+      showToast(message, map[tone]);
     },
-    []
+    [showToast]
   );
-
-  const dismissToast = useCallback(() => setToast(null), []);
-
-  useEffect(() => {
-    if (!toast) return;
-    const timer = window.setTimeout(() => setToast(null), 4200);
-    return () => window.clearTimeout(timer);
-  }, [toast]);
 
   const value = useMemo<WorkspaceContextValue>(
     () => ({
@@ -91,9 +88,7 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
       setWorkspaceLabel,
       regenerateGuestSession,
       recheckApiHealth,
-      toast,
       notify,
-      dismissToast,
     }),
     [
       sessionId,
@@ -104,9 +99,7 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
       setWorkspaceLabel,
       regenerateGuestSession,
       recheckApiHealth,
-      toast,
       notify,
-      dismissToast,
     ]
   );
 

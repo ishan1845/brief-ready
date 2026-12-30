@@ -15,7 +15,7 @@ import {
 import { getOrCreateSessionId } from '../utils/session';
 
 const RAW_BASE = import.meta.env.VITE_API_BASE_URL as string | undefined;
-const DEFAULT_BASE = import.meta.env.PROD ? '/api/v1' : 'http://localhost:8002/api/v1';
+const DEFAULT_BASE = import.meta.env.PROD ? '/api/v1' : 'http://localhost:8000/api/v1';
 export const API_BASE_URL = (RAW_BASE || DEFAULT_BASE).replace(/\/+$/, '');
 
 export class BriefReadyApiError extends Error implements ApiErrorShape {

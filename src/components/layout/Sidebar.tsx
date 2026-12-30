@@ -1,10 +1,12 @@
 import { NavLink, Link } from 'react-router-dom';
 import {
-  LayoutDashboard,
-  ScanSearch,
-  FileSliders,
+  ArrowRight,
   FileDown,
+  FilePenLine,
+  LayoutDashboard,
   RefreshCw,
+  ScanSearch,
+  Sparkles,
   X,
 } from 'lucide-react';
 import { useWorkspace } from '../../context/WorkspaceContext';
@@ -15,53 +17,49 @@ interface SidebarProps {
 }
 
 const NAV_ITEMS = [
-  { to: '/dashboard', label: 'Dashboard', code: '01', icon: LayoutDashboard },
-  { to: '/analysis', label: 'Request Analysis', code: '02', icon: ScanSearch },
-  { to: '/brief', label: 'Brief Studio', code: '03', icon: FileSliders },
-  { to: '/exports', label: 'Export & History', code: '04', icon: FileDown },
+  { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
+  { to: '/analysis', label: 'Analyze Request', icon: ScanSearch },
+  { to: '/brief', label: 'Brief Studio', icon: FilePenLine },
+  { to: '/exports', label: 'Export & History', icon: FileDown },
 ];
 
 export function Sidebar({ mobileOpen, onCloseMobile }: SidebarProps) {
-  const { sessionId, workspaceLabel, activeProjectId, regenerateGuestSession, notify } =
-    useWorkspace();
+  const { sessionId, activeProjectId, regenerateGuestSession, notify } = useWorkspace();
 
   const handleResetSession = () => {
     regenerateGuestSession();
-    notify('Initialized fresh anonymous guest session.', 'cyan');
+    notify('Started a fresh guest workspace session.', 'cyan');
   };
 
-  const content = (
-    <div className="flex h-full flex-col border-r border-chassis-700 bg-[#e9ebed]">
-      <div className="flex h-16 items-center justify-between border-b border-chassis-700 px-4">
-        <Link to="/" className="flex items-center gap-2.5">
-          <div className="flex h-8 w-8 items-center justify-center rounded-[5px] border border-chassis-600 bg-white shadow-tactile">
-            <svg viewBox="0 0 28 28" className="h-5 w-5" fill="none" aria-hidden="true">
-              <polygon points="9,2 19,2 26,9 26,19 19,26 9,26 2,19 2,9" fill="#2d3136" />
-              <circle cx="14" cy="14" r="3" fill="#eb4924" />
-            </svg>
+  const sidebarContent = (
+    <div className="flex h-full flex-col bg-graphite-900 px-4 py-5 text-white">
+      {/* Brand */}
+      <div className="mb-7 flex items-center justify-between px-2">
+        <Link to="/" onClick={onCloseMobile} className="flex items-center gap-3">
+          <div className="flex h-10 w-10 items-center justify-center rounded-full bg-sunshine text-graphite-900 shadow-pill">
+            <Sparkles className="h-5 w-5" />
           </div>
-          <div className="leading-none">
-            <span className="block font-display text-sm font-bold tracking-tight text-ink-primary">
-              Brief<span className="text-signal-orange">Ready</span>
+          <div className="leading-tight">
+            <span className="block text-lg font-bold tracking-tight text-white">
+              Brief<span className="text-sunshine">Ready</span>
             </span>
-            <span className="font-mono text-[9px] uppercase tracking-[0.16em] text-ink-dim">
-              Scope Console
-            </span>
+            <span className="block text-xs text-white/50">AstroHack_R45</span>
           </div>
         </Link>
         <button
           type="button"
           onClick={onCloseMobile}
-          className="rounded-[3px] p-1 text-ink-muted hover:text-ink-primary lg:hidden"
+          className="rounded-full p-1.5 text-white/60 hover:bg-graphite-800 hover:text-white lg:hidden"
           aria-label="Close sidebar"
         >
-          <X className="h-4 w-4" />
+          <X className="h-5 w-5" />
         </button>
       </div>
 
-      <div className="flex-1 overflow-y-auto px-3 py-4">
-        <div className="telemetry-label mb-2 px-2">Rack Modules</div>
-        <nav className="space-y-1">
+      {/* Main Nav */}
+      <div className="flex-1 space-y-1.5 overflow-y-auto">
+        <div className="mb-2 px-3 text-xs font-medium text-white/40">Workspace</div>
+        <nav className="space-y-1.5">
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             const target =
@@ -75,22 +73,20 @@ export function Sidebar({ mobileOpen, onCloseMobile }: SidebarProps) {
                 to={target}
                 onClick={onCloseMobile}
                 className={({ isActive }) =>
-                  `group flex items-center gap-2.5 rounded-[4px] border px-2.5 py-2.5 font-mono text-[11px] uppercase tracking-[0.1em] transition-all ${
+                  `flex items-center gap-3 rounded-full px-4 py-3 text-sm font-semibold transition-all ${
                     isActive
-                      ? 'border-chassis-600 bg-white text-ink-primary font-semibold shadow-tactile'
-                      : 'border-transparent text-ink-secondary hover:border-chassis-700 hover:bg-[#f2f3f4] hover:text-ink-primary'
+                      ? 'bg-white text-graphite-900 shadow-pill'
+                      : 'text-white/75 hover:bg-graphite-800 hover:text-white'
                   }`
                 }
               >
                 {({ isActive }) => (
                   <>
-                    <span
-                      className={`h-1.5 w-1.5 shrink-0 rounded-full ${
-                        isActive ? 'bg-signal-orange shadow-led-orange' : 'bg-chassis-500/40'
+                    <Icon
+                      className={`h-4 w-4 shrink-0 ${
+                        isActive ? 'text-graphite-900' : 'text-white/60'
                       }`}
                     />
-                    <span className="text-[9px] text-ink-dim">{item.code}</span>
-                    <Icon className="h-3.5 w-3.5 shrink-0" />
                     <span className="truncate">{item.label}</span>
                   </>
                 )}
@@ -99,53 +95,51 @@ export function Sidebar({ mobileOpen, onCloseMobile }: SidebarProps) {
           })}
         </nav>
 
-        <div className="recessed-oled mt-6 p-3">
-          <div className="telemetry-label mb-1.5">Epistemic Policy</div>
-          <ul className="space-y-1.5 text-[11px] leading-snug text-ink-secondary">
-            <li className="flex items-start gap-1.5">
-              <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-signal-emerald" />
-              <span>Verbatim span anchored</span>
-            </li>
-            <li className="flex items-start gap-1.5">
-              <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-signal-amber" />
-              <span>Unknowns marked TBC</span>
-            </li>
-            <li className="flex items-start gap-1.5">
-              <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-signal-orange" />
-              <span>No invented exclusions</span>
-            </li>
-          </ul>
+        {/* Signature Sunshine Yellow Quick-Action Card */}
+        <div className="mt-6 rounded-[24px] bg-sunshine p-4 text-graphite-900 shadow-bento">
+          <div className="text-xs font-semibold uppercase tracking-wide text-graphite-900/70">
+            Quick Action
+          </div>
+          <h3 className="mt-1 text-base font-bold leading-snug">
+            Got a messy client message?
+          </h3>
+          <p className="mt-1 text-xs leading-relaxed text-graphite-900/80">
+            Paste it verbatim to separate facts, unclear asks, and missing decisions.
+          </p>
+          <Link
+            to="/analysis"
+            onClick={onCloseMobile}
+            className="mt-3.5 inline-flex w-full items-center justify-center gap-2 rounded-full bg-graphite-900 px-4 py-2.5 text-xs font-semibold text-white transition-transform hover:bg-graphite-800 active:scale-[0.98]"
+          >
+            <span>New Analysis</span>
+            <ArrowRight className="h-3.5 w-3.5" />
+          </Link>
         </div>
       </div>
 
-      <div className="border-t border-chassis-700 bg-[#e2e4e6] p-3">
-        <div className="chassis-panel p-2.5">
-          <div className="flex items-center justify-between gap-2">
-            <span className="font-mono text-[9px] font-semibold uppercase tracking-[0.14em] text-[#15803d]">
-              ● Guest Workspace
-            </span>
-            <button
-              type="button"
-              onClick={handleResetSession}
-              className="text-ink-dim transition-colors hover:text-signal-orange"
-              title="Rotate anonymous X-Session-Id"
-              aria-label="Rotate guest session ID"
-            >
-              <RefreshCw className="h-3 w-3" />
-            </button>
-          </div>
-          <div className="mt-1 truncate text-xs font-medium text-ink-primary">
-            {workspaceLabel}
-          </div>
-          <div
-            className="mt-0.5 truncate font-mono text-[10px] text-ink-dim"
-            title={`X-Session-Id: ${sessionId}`}
+      {/* Guest Workspace Pill */}
+      <div className="mt-5 rounded-[20px] border border-white/10 bg-graphite-800 p-3.5">
+        <div className="flex items-center justify-between gap-2">
+          <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#86EFAC]">
+            <span className="h-2 w-2 rounded-full bg-[#4ADE80]" />
+            Guest Workspace
+          </span>
+          <button
+            type="button"
+            onClick={handleResetSession}
+            className="rounded-full p-1 text-white/50 transition-colors hover:bg-white/10 hover:text-sunshine"
+            title="Create a new anonymous guest session ID"
+            aria-label="Reset guest session"
           >
-            {sessionId}
-          </div>
+            <RefreshCw className="h-3.5 w-3.5" />
+          </button>
         </div>
-        <div className="mt-2 px-1 text-center font-mono text-[9px] uppercase tracking-[0.14em] text-ink-dim">
-          Optional Login · AstroHack_R45
+        <p className="mt-1 text-xs text-white/55">No login needed. Saved per browser.</p>
+        <div
+          className="mt-2 truncate rounded-full bg-graphite-900/70 px-2.5 py-1 font-mono text-[11px] text-white/60"
+          title={`X-Session-Id: ${sessionId}`}
+        >
+          {sessionId}
         </div>
       </div>
     </div>
@@ -153,16 +147,16 @@ export function Sidebar({ mobileOpen, onCloseMobile }: SidebarProps) {
 
   return (
     <>
-      <aside className="hidden w-64 shrink-0 lg:block">{content}</aside>
+      <aside className="hidden w-[264px] shrink-0 lg:block">{sidebarContent}</aside>
 
       {mobileOpen && (
         <div className="fixed inset-0 z-50 flex lg:hidden">
           <div
-            className="fixed inset-0 bg-graphite-900/35 backdrop-blur-[2px]"
+            className="fixed inset-0 bg-graphite-950/60 backdrop-blur-sm"
             onClick={onCloseMobile}
           />
-          <aside className="relative z-10 h-full w-64 max-w-[82vw] shadow-chassis-deep">
-            {content}
+          <aside className="relative z-10 h-full w-[280px] max-w-[85vw] shadow-bento-dark">
+            {sidebarContent}
           </aside>
         </div>
       )}

@@ -1,8 +1,6 @@
 import { motion } from 'framer-motion';
-import { AlertOctagon, CheckCircle2, Crosshair, HelpCircle, Slash } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, HelpCircle, Quote, Slash } from 'lucide-react';
 import { RequirementItem, SourceSpan } from '../../types/briefready';
-import { LedBadge, LedColor } from '../hardware/LedBadge';
-import { formatSpanBadge } from '../../utils/readiness';
 
 interface RequirementCardProps {
   item: RequirementItem;
@@ -11,14 +9,14 @@ interface RequirementCardProps {
   actions?: React.ReactNode;
 }
 
-const CATEGORY_META: Record<
+const META: Record<
   RequirementItem['category'],
-  { label: string; color: LedColor; icon: React.ComponentType<{ className?: string }> }
+  { label: string; pill: string; icon: React.ComponentType<{ className?: string }> }
 > = {
-  confirmed: { label: 'CONFIRMED', color: 'emerald', icon: CheckCircle2 },
-  unclear: { label: 'UNCLEAR', color: 'amber', icon: HelpCircle },
-  contradiction: { label: 'CONTRADICTION', color: 'crimson', icon: AlertOctagon },
-  out_of_scope: { label: 'OUT OF SCOPE', color: 'muted', icon: Slash },
+  confirmed: { label: 'Confirmed', pill: 'pill-confirmed', icon: CheckCircle2 },
+  unclear: { label: 'Unclear', pill: 'pill-unclear', icon: HelpCircle },
+  contradiction: { label: 'Conflict', pill: 'pill-missing', icon: AlertTriangle },
+  out_of_scope: { label: 'Out of Scope', pill: 'pill-neutral', icon: Slash },
 };
 
 export function RequirementCard({
@@ -27,74 +25,56 @@ export function RequirementCard({
   onFocusSpan,
   actions,
 }: RequirementCardProps) {
-  const meta = CATEGORY_META[item.category];
+  const meta = META[item.category];
   const Icon = meta.icon;
 
   return (
     <motion.article
       layout
-      initial={{ opacity: 0, y: 6 }}
+      initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.2 }}
-      className={`rounded-[6px] border p-4 shadow-chassis transition-all ${
+      transition={{ duration: 0.22 }}
+      className={`rounded-[22px] border bg-white p-5 transition-all ${
         isSelected
-          ? 'border-signal-orange bg-white ring-1 ring-signal-orange/25'
-          : 'border-chassis-700 bg-chassis-800 hover:border-chassis-500 hover:bg-white'
+          ? 'border-graphite-900 shadow-bento-hover ring-4 ring-sunshine/35'
+          : 'border-line-subtle shadow-bento hover:border-line-strong hover:shadow-bento-hover'
       }`}
     >
-      <div className="flex flex-wrap items-start justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
-          <LedBadge label={meta.label} color={meta.color} size="xs" />
-          <span className="rounded-[2px] border border-chassis-700 bg-chassis-900 px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-[0.12em] text-ink-secondary">
-            {item.priority}
+          <span className={meta.pill}>
+            <Icon className="h-3.5 w-3.5" />
+            <span>{meta.label}</span>
           </span>
+          <span className="pill-neutral capitalize">{item.priority} priority</span>
           {item.is_manual && (
-            <span className="rounded-[2px] border border-signal-orange/35 bg-signal-orange/10 px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-[0.1em] text-[#c23b1c]">
-              Manual
+            <span className="rounded-full bg-sunshine-soft px-2.5 py-0.5 text-xs font-semibold text-graphite-900">
+              Added manually
             </span>
           )}
         </div>
         {actions}
       </div>
 
-      <div className="mt-2.5 flex items-start gap-2">
-        <Icon
-          className={`mt-0.5 h-4 w-4 shrink-0 ${
-            item.category === 'confirmed'
-              ? 'text-signal-emerald'
-              : item.category === 'unclear'
-                ? 'text-signal-amber'
-                : item.category === 'contradiction'
-                  ? 'text-signal-crimson'
-                  : 'text-ink-muted'
-          }`}
-        />
-        <div className="min-w-0 flex-1">
-          <h4 className="font-display text-sm font-semibold text-ink-primary">
-            {item.title}
-          </h4>
-          <p className="mt-1 text-xs leading-relaxed text-ink-secondary">
-            {item.description}
-          </p>
-        </div>
-      </div>
+      <h3 className="mt-3 text-base font-bold text-ink-primary">{item.title}</h3>
+      <p className="mt-1 text-sm leading-relaxed text-ink-secondary">{item.description}</p>
 
       {item.source_span && (
         <button
           type="button"
           onClick={() => onFocusSpan(item.source_span!, item.title)}
-          className="mt-3 w-full rounded-[4px] border border-chassis-700 bg-chassis-900 p-2.5 text-left transition-colors hover:border-signal-orange/60 hover:bg-white"
+          className="mt-3.5 w-full rounded-[14px] bg-sunshine-soft/80 p-3 text-left transition-colors hover:bg-sunshine-soft"
         >
-          <div className="mb-1 flex items-center justify-between gap-2 font-mono text-[10px] font-medium text-[#c23b1c]">
-            <span className="inline-flex items-center gap-1">
-              <Crosshair className="h-3 w-3" />
-              <span>Evidence Span {formatSpanBadge(item.source_span.start_index, item.source_span.end_index)}</span>
+          <div className="mb-1 flex items-center justify-between gap-2 text-xs font-semibold text-graphite-900">
+            <span className="inline-flex items-center gap-1.5">
+              <Quote className="h-3.5 w-3.5 text-[#92400E]" />
+              <span>Original wording</span>
             </span>
-            <span className="text-[9px] uppercase text-ink-dim">Highlight ↗</span>
+            <span className="font-mono text-[11px] text-ink-secondary tabular-nums">
+              [{item.source_span.start_index}:{item.source_span.end_index}] · Highlight
+            </span>
           </div>
-          <p className="font-mono text-[11px] italic text-ink-secondary">
-            “{item.source_span.quote}”
-          </p>
+          <p className="text-sm italic text-graphite-900/85">“{item.source_span.quote}”</p>
         </button>
       )}
 
@@ -102,22 +82,18 @@ export function RequirementCard({
         <button
           type="button"
           onClick={() => onFocusSpan(item.conflicting_span!, `${item.title} (Conflict)`)}
-          className="mt-2 w-full rounded-[4px] border border-signal-crimson/40 bg-[#fef2f2] p-2.5 text-left transition-colors hover:border-signal-crimson"
+          className="mt-2 w-full rounded-[14px] bg-[#FEE2E2]/70 p-3 text-left transition-colors hover:bg-[#FEE2E2]"
         >
-          <div className="mb-1 flex items-center justify-between gap-2 font-mono text-[10px] font-medium text-[#b91c1c]">
-            <span className="inline-flex items-center gap-1">
-              <AlertOctagon className="h-3 w-3" />
-              <span>
-                Conflicting Quote{' '}
-                {formatSpanBadge(
-                  item.conflicting_span.start_index,
-                  item.conflicting_span.end_index
-                )}
-              </span>
+          <div className="mb-1 flex items-center justify-between gap-2 text-xs font-semibold text-[#B91C1C]">
+            <span className="inline-flex items-center gap-1.5">
+              <AlertTriangle className="h-3.5 w-3.5" />
+              <span>Conflicting quote</span>
             </span>
-            <span className="text-[9px] uppercase text-ink-dim">Highlight ↗</span>
+            <span className="font-mono text-[11px] tabular-nums">
+              [{item.conflicting_span.start_index}:{item.conflicting_span.end_index}]
+            </span>
           </div>
-          <p className="font-mono text-[11px] italic text-ink-secondary">
+          <p className="text-sm italic text-[#7F1D1D]">
             “{item.conflicting_span.quote}”
           </p>
         </button>

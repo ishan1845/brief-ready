@@ -10,10 +10,7 @@ export interface DemoInputPreset {
   rawText: string;
 }
 
-/**
- * NOTE: These presets strictly populate RAW INPUT TEXT only.
- * All analysis is executed live through FastAPI (`src/services/api.ts`).
- */
+/** Strictly populates raw input text only — never mocks AI outputs. */
 export const DEMO_INPUT_PRESETS: DemoInputPreset[] = [
   {
     id: 'saas-rebrand',
@@ -67,9 +64,9 @@ interface DemoPresetChipsProps {
 export function DemoPresetChips({ onSelectPreset, disabled }: DemoPresetChipsProps) {
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <span className="inline-flex items-center gap-1 font-mono text-[10px] uppercase tracking-[0.14em] text-ink-dim">
-        <Sparkles className="h-3 w-3 text-[#c23b1c]" />
-        Load Raw Input:
+      <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-ink-secondary">
+        <Sparkles className="h-3.5 w-3.5 text-[#C58E00]" />
+        Try a sample message:
       </span>
       {DEMO_INPUT_PRESETS.map((preset) => (
         <button
@@ -77,7 +74,7 @@ export function DemoPresetChips({ onSelectPreset, disabled }: DemoPresetChipsPro
           type="button"
           disabled={disabled}
           onClick={() => onSelectPreset(preset)}
-          className="rounded-[2px] border border-chassis-600 bg-white px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.08em] text-ink-secondary transition-colors hover:border-signal-orange/60 hover:bg-signal-orange/10 hover:text-[#c23b1c] disabled:opacity-45"
+          className="rounded-full border border-line-subtle bg-sunshine-soft px-3.5 py-1.5 text-xs font-semibold text-graphite-900 transition-colors hover:bg-sunshine disabled:opacity-45"
         >
           {preset.label}
         </button>

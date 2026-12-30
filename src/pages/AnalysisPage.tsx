@@ -2,12 +2,12 @@ import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { Loader2, Plus, RefreshCw } from 'lucide-react';
 import { AppShell } from '../components/layout/AppShell';
-import { RequestInputPanel } from '../components/analysis/RequestInputPanel';
+import { WorkflowStepper } from '../components/layout/WorkflowStepper';
+import { RequestInputCard } from '../components/analysis/RequestInputCard';
 import { DemoInputPreset } from '../components/analysis/DemoPresetChips';
-import { PipelineTraceBar } from '../components/hardware/PipelineTraceBar';
-import { AnalysisSummaryBar } from '../components/analysis/AnalysisSummaryBar';
-import { RiskRadarPanel } from '../components/analysis/RiskRadarPanel';
-import { SourceMonitorPanel } from '../components/analysis/SourceMonitorPanel';
+import { SummaryBentoRow } from '../components/analysis/SummaryBentoRow';
+import { RiskRadarCard } from '../components/analysis/RiskRadarCard';
+import { SourceQuoteMonitor } from '../components/analysis/SourceQuoteMonitor';
 import { RequirementTabs } from '../components/analysis/RequirementTabs';
 import { ErrorBanner } from '../components/common/ErrorBanner';
 import { useAnalysis } from '../hooks/useAnalysis';
@@ -23,8 +23,6 @@ export function AnalysisPage() {
 
   const projectQuery = useProjectDetail(projectId);
   const {
-    stages,
-    resetStages,
     analyze,
     isAnalyzing,
     analyzeError,
@@ -45,9 +43,7 @@ export function AnalysisPage() {
   const loadedProject = projectQuery.data;
 
   useEffect(() => {
-    if (projectId) {
-      setActiveProjectId(projectId);
-    }
+    if (projectId) setActiveProjectId(projectId);
   }, [projectId, setActiveProjectId]);
 
   useEffect(() => {
@@ -57,10 +53,10 @@ export function AnalysisPage() {
     setSourceChannel(loadedProject.source_channel);
     setRawRequest(loadedProject.raw_request);
 
-    const firstAnchored = loadedProject.brief.requirements.find((r) => r.source_span);
-    if (firstAnchored?.source_span) {
-      setActiveSpan(firstAnchored.source_span);
-      setActiveItemTitle(firstAnchored.title);
+    const first = loadedProject.brief.requirements.find((r) => r.source_span);
+    if (first?.source_span) {
+      setActiveSpan(first.source_span);
+      setActiveItemTitle(first.title);
     } else {
       setActiveSpan(null);
       setActiveItemTitle(null);
@@ -84,7 +80,6 @@ export function AnalysisPage() {
     setRawRequest('');
     setActiveSpan(null);
     setActiveItemTitle(null);
-    resetStages();
     if (projectId) {
       setActiveProjectId(null);
       navigate('/analysis', { replace: true });
@@ -119,7 +114,7 @@ export function AnalysisPage() {
         navigate(`/analysis/${res.project.id}`, { replace: true });
       }
     } catch {
-      // Error displayed cleanly via ErrorBanner
+      // Displayed cleanly by ErrorBanner
     }
   };
 
@@ -128,17 +123,8 @@ export function AnalysisPage() {
     setActiveItemTitle(itemTitle ?? null);
   };
 
-  const currentStages =
-    isAnalyzing || isReanalyzing
-      ? stages
-      : loadedProject?.summary?.pipeline_stages?.length
-        ? loadedProject.summary.pipeline_stages
-        : stages;
-
-  // Don't show a scary stale-project 404 banner when the user has started typing their own fresh request
   const isStaleId404 =
-    projectQuery.error instanceof BriefReadyApiError &&
-    projectQuery.error.status === 404;
+    projectQuery.error instanceof BriefReadyApiError && projectQuery.error.status === 404;
   const activeError =
     analyzeError ||
     reanalyzeError ||
@@ -146,46 +132,39 @@ export function AnalysisPage() {
 
   return (
     <AppShell
-      title={loadedProject ? `Analysis · ${loadedProject.title}` : 'Request Analysis'}
-      subtitle="Extract verbatim-anchored requirements, contradictions & scope risks via FastAPI"
+      title={loadedProject ? loadedProject.title : 'Analyze Request'}
+      subtitle="Paste a messy client message to uncover facts, vague asks, and missing info."
       actions={
         loadedProject ? (
           <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={handleClear}
-              className="tactile-btn py-1.5 text-[10px]"
-            >
-              <Plus className="h-3 w-3" />
-              <span>New Blank</span>
+            <button type="button" onClick={handleClear} className="btn-secondary">
+              <Plus className="h-4 w-4" />
+              <span>New Message</span>
             </button>
             <button
               type="button"
               disabled={isReanalyzing}
               onClick={() => void handleSubmit()}
-              className="tactile-btn py-1.5 text-[10px]"
+              className="btn-primary"
             >
               {isReanalyzing ? (
-                <Loader2 className="h-3 w-3 animate-spin" />
+                <Loader2 className="h-4 w-4 animate-spin" />
               ) : (
-                <RefreshCw className="h-3 w-3" />
+                <RefreshCw className="h-4 w-4 text-sunshine" />
               )}
-              <span>Re-Analyze</span>
+              <span>Re-analyze</span>
             </button>
           </div>
         ) : undefined
       }
     >
-      <div className="space-y-5">
-        <PipelineTraceBar
-          stages={currentStages}
-          traceId={loadedProject?.summary?.model_trace_id}
-        />
+      <WorkflowStepper currentStep={1} projectId={loadedProject?.id ?? projectId} />
 
+      <div className="space-y-5">
         {activeError && (
           <ErrorBanner
             error={activeError}
-            title="Analysis Pipeline Error"
+            title="Analysis could not run"
             onRetry={() => {
               if (rawRequest.trim().length >= 20) {
                 void handleSubmit();
@@ -196,7 +175,7 @@ export function AnalysisPage() {
           />
         )}
 
-        <RequestInputPanel
+        <RequestInputCard
           title={title}
           clientName={clientName}
           sourceChannel={sourceChannel}
@@ -212,31 +191,30 @@ export function AnalysisPage() {
           onSelectPreset={handleSelectPreset}
           onSubmit={() => void handleSubmit()}
           onClear={handleClear}
-          submitLabel={loadedProject ? 'Re-Run Scope Analysis' : 'Run Scope Analysis'}
+          submitLabel={loadedProject ? 'Re-run Analysis' : 'Analyze Client Request'}
         />
 
         {projectId && projectQuery.isLoading && (
-          <div className="chassis-panel flex items-center justify-center gap-3 p-10 font-mono text-xs text-ink-muted">
-            <Loader2 className="h-4 w-4 animate-spin text-[#c23b1c]" />
-            <span>Loading analyzed project from FastAPI...</span>
+          <div className="bento-card flex items-center justify-center gap-3 py-12 text-sm text-ink-secondary">
+            <Loader2 className="h-5 w-5 animate-spin text-graphite-900" />
+            <span>Loading saved analysis…</span>
           </div>
         )}
 
         {loadedProject && (
           <div className="space-y-5">
             {loadedProject.summary && (
-              <AnalysisSummaryBar
+              <SummaryBentoRow
                 projectId={loadedProject.id}
                 summary={loadedProject.summary}
               />
             )}
 
-            <RiskRadarPanel
+            <RiskRadarCard
               risks={loadedProject.brief.risks}
-              onFocusSpan={(span) => handleFocusSpan(span, 'Risk Signal')}
+              onFocusSpan={(span) => handleFocusSpan(span, 'Risk flag')}
             />
 
-            {/* Synchronized split-pane Evidence View */}
             <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
               <div className="lg:col-span-7">
                 <RequirementTabs
@@ -245,14 +223,12 @@ export function AnalysisPage() {
                   onFocusSpan={handleFocusSpan}
                 />
               </div>
-
               <div className="lg:col-span-5">
-                <SourceMonitorPanel
+                <SourceQuoteMonitor
                   rawText={loadedProject.raw_request}
                   requirements={loadedProject.brief.requirements}
                   activeSpan={activeSpan}
                   activeItemTitle={activeItemTitle}
-                  onSelectSpan={handleFocusSpan}
                 />
               </div>
             </div>
