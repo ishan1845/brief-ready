@@ -132,7 +132,7 @@ export function RequestInputPanel({
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-chassis-700/80 pt-3">
           <div className="font-mono text-[10px] text-ink-dim">
             Guardrail: Missing details will remain{' '}
-            <span className="text-signal-amber">To be confirmed</span>. Exclusions are never
+            <span className="font-semibold text-[#b45309]">To be confirmed</span>. Exclusions are never
             auto-invented.
           </div>
 

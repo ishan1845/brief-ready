@@ -6,12 +6,13 @@ import {
   WhatIfSimulationRequest,
 } from '../types/briefready';
 import { useWorkspace } from '../context/WorkspaceContext';
+import { workspaceCache } from '../utils/workspaceCache';
 import { projectKeys } from './useProjects';
 import { sanitizeFileName, triggerBrowserDownload } from '../utils/formatExport';
 
 export function useBriefStudio(projectId: string | undefined) {
   const queryClient = useQueryClient();
-  const { notify } = useWorkspace();
+  const { sessionId, notify } = useWorkspace();
 
   const updateBriefMutation = useMutation({
     mutationFn: (payload: UpdateBriefPayload) => {
@@ -19,7 +20,9 @@ export function useBriefStudio(projectId: string | undefined) {
       return briefReadyApi.updateBrief(projectId, payload);
     },
     onSuccess: (updatedProject) => {
+      workspaceCache.saveProject(sessionId, updatedProject);
       queryClient.setQueryData(projectKeys.detail(updatedProject.id), updatedProject);
+      queryClient.setQueryData([...projectKeys.detail(updatedProject.id), sessionId], updatedProject);
       void queryClient.invalidateQueries({ queryKey: projectKeys.all });
       void queryClient.invalidateQueries({ queryKey: projectKeys.metrics });
       notify(`Brief saved (r${updatedProject.revision}).`, 'emerald');

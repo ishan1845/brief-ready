@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { briefReadyApi } from '../services/api';
+import { briefReadyApi, BriefReadyApiError } from '../services/api';
 import { useWorkspace } from '../context/WorkspaceContext';
+import { workspaceCache } from '../utils/workspaceCache';
 
 export const projectKeys = {
   all: ['projects'] as const,
@@ -39,7 +40,21 @@ export function useProjectDetail(projectId: string | undefined) {
   const { sessionId } = useWorkspace();
   return useQuery({
     queryKey: [...projectKeys.detail(projectId ?? ''), sessionId],
-    queryFn: () => briefReadyApi.getProject(projectId!),
+    queryFn: async () => {
+      try {
+        const fresh = await briefReadyApi.getProject(projectId!);
+        workspaceCache.saveProject(sessionId, fresh);
+        return fresh;
+      } catch (err) {
+        // On serverless cold start (ephemeral /tmp SQLite), serve the genuine
+        // last server-returned snapshot for this session instead of a false 404.
+        if (err instanceof BriefReadyApiError && err.status === 404) {
+          const cached = workspaceCache.getProject(sessionId, projectId!);
+          if (cached) return cached;
+        }
+        throw err;
+      }
+    },
     enabled: Boolean(projectId),
     staleTime: 10_000,
     retry: 1,
@@ -48,11 +63,12 @@ export function useProjectDetail(projectId: string | undefined) {
 
 export function useDeleteProject() {
   const queryClient = useQueryClient();
-  const { notify } = useWorkspace();
+  const { sessionId, notify } = useWorkspace();
 
   return useMutation({
     mutationFn: (projectId: string) => briefReadyApi.deleteProject(projectId),
-    onSuccess: () => {
+    onSuccess: (_data, projectId) => {
+      workspaceCache.removeProject(sessionId, projectId);
       void queryClient.invalidateQueries({ queryKey: projectKeys.all });
       void queryClient.invalidateQueries({ queryKey: projectKeys.metrics });
       notify('Project purged from workspace bay.', 'amber');

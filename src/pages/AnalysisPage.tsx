@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { Loader2, RefreshCw } from 'lucide-react';
+import { Loader2, Plus, RefreshCw } from 'lucide-react';
 import { AppShell } from '../components/layout/AppShell';
 import { RequestInputPanel } from '../components/analysis/RequestInputPanel';
 import { DemoInputPreset } from '../components/analysis/DemoPresetChips';
@@ -13,6 +13,7 @@ import { ErrorBanner } from '../components/common/ErrorBanner';
 import { useAnalysis } from '../hooks/useAnalysis';
 import { useProjectDetail } from '../hooks/useProjects';
 import { useWorkspace } from '../context/WorkspaceContext';
+import { BriefReadyApiError } from '../services/api';
 import { ProjectRecord, SourceSpan } from '../types/briefready';
 
 export function AnalysisPage() {
@@ -21,8 +22,17 @@ export function AnalysisPage() {
   const { setActiveProjectId } = useWorkspace();
 
   const projectQuery = useProjectDetail(projectId);
-  const { stages, resetStages, analyze, isAnalyzing, analyzeError, reanalyze, isReanalyzing } =
-    useAnalysis();
+  const {
+    stages,
+    resetStages,
+    analyze,
+    isAnalyzing,
+    analyzeError,
+    resetAnalyzeError,
+    reanalyze,
+    isReanalyzing,
+    reanalyzeError,
+  } = useAnalysis();
 
   const [title, setTitle] = useState('');
   const [clientName, setClientName] = useState('');
@@ -58,6 +68,7 @@ export function AnalysisPage() {
   }, [loadedProject?.id]);
 
   const handleSelectPreset = (preset: DemoInputPreset) => {
+    resetAnalyzeError();
     setTitle(preset.title);
     setClientName(preset.clientName);
     setSourceChannel(preset.channel);
@@ -67,22 +78,36 @@ export function AnalysisPage() {
   };
 
   const handleClear = () => {
+    resetAnalyzeError();
     setTitle('');
     setClientName('');
     setRawRequest('');
     setActiveSpan(null);
     setActiveItemTitle(null);
     resetStages();
+    if (projectId) {
+      setActiveProjectId(null);
+      navigate('/analysis', { replace: true });
+    }
   };
 
   const handleSubmit = async () => {
     try {
       if (projectId && loadedProject) {
-        const res = await reanalyze({ projectId, rawRequest });
+        const res = await reanalyze({
+          projectId,
+          rawRequest,
+          title,
+          clientName,
+          sourceChannel,
+        });
         const first = res.project.brief.requirements.find((r) => r.source_span);
         if (first?.source_span) {
           setActiveSpan(first.source_span);
           setActiveItemTitle(first.title);
+        }
+        if (res.project.id !== projectId) {
+          navigate(`/analysis/${res.project.id}`, { replace: true });
         }
       } else {
         const res = await analyze({
@@ -110,25 +135,44 @@ export function AnalysisPage() {
         ? loadedProject.summary.pipeline_stages
         : stages;
 
+  // Don't show a scary stale-project 404 banner when the user has started typing their own fresh request
+  const isStaleId404 =
+    projectQuery.error instanceof BriefReadyApiError &&
+    projectQuery.error.status === 404;
+  const activeError =
+    analyzeError ||
+    reanalyzeError ||
+    (isStaleId404 && rawRequest.trim().length > 0 ? null : projectQuery.error);
+
   return (
     <AppShell
       title={loadedProject ? `Analysis · ${loadedProject.title}` : 'Request Analysis'}
       subtitle="Extract verbatim-anchored requirements, contradictions & scope risks via FastAPI"
       actions={
         loadedProject ? (
-          <button
-            type="button"
-            disabled={isReanalyzing}
-            onClick={() => void handleSubmit()}
-            className="tactile-btn py-1.5 text-[10px]"
-          >
-            {isReanalyzing ? (
-              <Loader2 className="h-3 w-3 animate-spin" />
-            ) : (
-              <RefreshCw className="h-3 w-3" />
-            )}
-            <span>Re-Analyze</span>
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={handleClear}
+              className="tactile-btn py-1.5 text-[10px]"
+            >
+              <Plus className="h-3 w-3" />
+              <span>New Blank</span>
+            </button>
+            <button
+              type="button"
+              disabled={isReanalyzing}
+              onClick={() => void handleSubmit()}
+              className="tactile-btn py-1.5 text-[10px]"
+            >
+              {isReanalyzing ? (
+                <Loader2 className="h-3 w-3 animate-spin" />
+              ) : (
+                <RefreshCw className="h-3 w-3" />
+              )}
+              <span>Re-Analyze</span>
+            </button>
+          </div>
         ) : undefined
       }
     >
@@ -138,12 +182,16 @@ export function AnalysisPage() {
           traceId={loadedProject?.summary?.model_trace_id}
         />
 
-        {(analyzeError || projectQuery.error) && (
+        {activeError && (
           <ErrorBanner
-            error={analyzeError || projectQuery.error}
+            error={activeError}
             title="Analysis Pipeline Error"
             onRetry={() => {
-              if (projectId) void projectQuery.refetch();
+              if (rawRequest.trim().length >= 20) {
+                void handleSubmit();
+              } else if (projectId) {
+                void projectQuery.refetch();
+              }
             }}
           />
         )}
@@ -157,7 +205,10 @@ export function AnalysisPage() {
           onChangeTitle={setTitle}
           onChangeClientName={setClientName}
           onChangeChannel={setSourceChannel}
-          onChangeRawRequest={setRawRequest}
+          onChangeRawRequest={(val) => {
+            if (analyzeError || reanalyzeError) resetAnalyzeError();
+            setRawRequest(val);
+          }}
           onSelectPreset={handleSelectPreset}
           onSubmit={() => void handleSubmit()}
           onClear={handleClear}

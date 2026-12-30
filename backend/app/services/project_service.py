@@ -197,6 +197,10 @@ def analyze_and_create_project(
         source_channel=payload.source_channel,
     )
     project_id = payload.project_id or f'prj_{uuid.uuid4().hex[:12]}'
+    if payload.project_id:
+        conflict = db.scalar(select(ProjectModel).where(ProjectModel.id == payload.project_id))
+        if conflict and conflict.session_id != session_id:
+            project_id = f'prj_{uuid.uuid4().hex[:12]}'
     status = 'clarification_pending' if (summary.contradiction_count > 0 or summary.unclear_count > 0) else 'analyzed'
     brief.final_summary_markdown = render_brief_markdown(
         title=brief.overview.project_name,
